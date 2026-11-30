@@ -1,7 +1,7 @@
 /*
-Advent of Code 2026, 
+  Advent of Code 2026, Day XX
 
-Ed Karrels, ed.karrels@gmail.com, December 2026
+  Ed Karrels, ed.karrels@gmail.com, December 2026
 */
 
 #include "common.h"
@@ -18,7 +18,7 @@ void part2(Strings *input) {
 
 
 int main(int argc, char **argv) {
-  const char *filename = "day.in";
+  const char *filename = "dayXX.in";
   if (argc >= 2) filename = argv[1];
 
   Strings *input = readFileStrings(filename);

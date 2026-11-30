@@ -1,4 +1,4 @@
-EXECS =
+EXECS = test_day1_2025
 # day1 day2 day3 day4 day5 day6 day7 day8 day9 day10 day11 day12
 
 CC = gcc -std=gnu23 -g -Wall
@@ -7,6 +7,9 @@ all: common.o $(EXECS)
 
 common.o: common.c common.h
 	$(CC) -c $<
+
+test_day1_2025: test_day1_2025.c common.o
+	$(CC) -o $@ $^
 
 day1: day1.c common.o
 	$(CC) -o $@ $^
