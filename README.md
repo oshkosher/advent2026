@@ -1,0 +1,7 @@
+# advent2026
+Advent of Code 2026
+
+These are my solutions for [Advent of Code 2026](https://adventofcode.com/).
+
+To get input files (my code assumes their filenames will be in the form day\<n\>.in), log in to adventofcode and download each one. Advent of Code is engineered so that different users get different input files and different solution values, so yours probably won't match mine, and my code might fail on other inputs.
+
