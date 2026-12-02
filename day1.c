@@ -1,7 +1,7 @@
 /*
   Advent of Code 2026, Day 1: Dusty Shed
 
-  Find most common values in a list of numbers.
+  Find most and least common values in a list of numbers.
 
   Ed Karrels, ed.karrels@gmail.com, December 2026
 */
