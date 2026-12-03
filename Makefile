@@ -1,7 +1,14 @@
 EXECS =  day1 day2 day3
 # day4 day5 day6 day7 day8 day9 day10 day11 day12
 
-CC = gcc -std=gnu23 -g -Wall
+# CC = gcc -std=gnu23 -g -Wall
+# CC += -fsanitize=address -fno-omit-frame-pointer
+
+CC = clang -g -O0
+# CC += -fsanitize=address -fno-omit-frame-pointer
+
+# to enable leak detection, disable the sanitizer and run as:
+#   MallocStackLogging=1 leaks -quiet --atExit -- ./myprogram ...
 
 all: common.o $(EXECS)
 
