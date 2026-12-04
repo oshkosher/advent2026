@@ -388,6 +388,35 @@ int Strings_find(Strings *s, const char *str) {
 }
 
 
+/* Returns a string with all the strings in s joined together with the
+   given delimiter between them. Caller must deallocate the result. */
+char *Strings_join(Strings *s, const char *delim) {
+  if (s->size == 0)
+    return strdup("");
+
+  int delim_len = strlen(delim);
+  int total_length = delim_len * (s->size - 1);
+  for (int i=0; i < s->size; ++i)
+    total_length += Strings_get_len(s, i);
+
+  char *out = (char*) malloc(total_length + 1);
+  char *writep = out;
+  out[total_length] = 0;
+  for (int i=0; i < s->size; ++i) {
+    if (i > 0) {
+      memcpy(writep, delim, delim_len);
+      writep += delim_len;
+    }
+
+    int len = Strings_get_len(s, i);
+    memcpy(writep, Strings_get(s, i), len);
+    writep += len;
+  }
+  assert(writep == out + total_length && *writep == '\0');
+  return out;
+}
+
+
 /* Reads a file into a Strings object.
    Caller must deallocate with Strings_destroy().
    On error, complain to stderr and exit. */

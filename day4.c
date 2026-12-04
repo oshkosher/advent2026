@@ -1,7 +1,7 @@
 /*
   Advent of Code 2026, Day 4: Perilous Pier
 
-  Finding repeating patterns to match a string with gaps.
+  Finding repeating patterns to match a string with wildcard characters.
   
   Ed Karrels, ed.karrels@gmail.com, December 2026
 */
@@ -40,16 +40,22 @@ int tryPatternLen(int len, char buf[], const char *str) {
 
 
 int minimumPatternLength(const char *str) {
-  char buf[20];
   int str_len = strlen(str);
-  assert(20 > str_len);
-
-  for (int len = 1; len < str_len; ++len)
-    if (tryPatternLen(len, buf, str))
-      return len;
+  char *buf = (char*) malloc(str_len + 1);
 
   // worst case: the length of the input string
-  return str_len;
+  int result = str_len;
+  
+  for (int len = 1; len < str_len; ++len) {
+    if (tryPatternLen(len, buf, str)) {
+      result = len;
+      break;
+    }
+  }
+
+  free(buf);
+  
+  return result;
 }
 
 
@@ -62,8 +68,14 @@ void part1(Strings *input) {
 }
 
 
-void part2(Strings *input) {
+void part2(Strings *input_all) {
+  char *big_input = Strings_join(input_all, "");
+  // printf("big input: %s\n", big_input);
 
+  int len = minimumPatternLength(big_input);
+  printf("%d\n", len);
+  
+  free(big_input);
 }
 
 

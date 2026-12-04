@@ -189,6 +189,10 @@ void Strings_sort(Strings *s);
    binary search can be used rather than linear. */
 int Strings_find(Strings *s, const char *str);
 
+/* Returns a string with all the strings in s joined together with the
+   given delimiter between them. Caller must deallocate the result. */
+char *Strings_join(Strings *s, const char *delim);
+
 // reads a file into a Strings object.
 // caller must deallocate with Strings_destroy().
 Strings *readFileStrings(const char *filename);
