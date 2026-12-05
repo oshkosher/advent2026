@@ -9,6 +9,25 @@
 #include "common.h"
 
 
+/*
+  Given a buffer of length (len) to work with, see if a pattern
+  of length (len) can be make to match (str).
+
+  This works by initially filling the buffer with wildcard '?' symbols,
+  then stepping through the string while cycling through the buffer.
+  
+   - If a '?' wildcard is encountered in the string, then it doesn't
+     matter what's in the buffer.
+     
+   - If a non-wildcard character in the string is aligned with a wildcard
+     '?' in the buffer, then assign that character to the position in
+     the buffer.
+
+   - If both are non-wildcard and they match, then continue. Otherwise
+     this is a fail and this pattern length won't work.
+
+   Returns 1 on success and 0 on failure.
+ */
 int tryPatternLen(int len, char buf[], const char *str) {
   // fill pattern buffer with '?'
   memset(buf, '?', len);
@@ -33,7 +52,7 @@ int tryPatternLen(int len, char buf[], const char *str) {
     if (++bi == len) bi = 0;
   }
 
-  // printf("%s: %s (%d)\n", str, buf, len);
+  printf("%s: %s (%d)\n", str, buf, len);
     
   return 1;
 }
