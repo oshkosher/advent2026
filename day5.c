@@ -29,49 +29,63 @@ void printButton(const Button *b) {
 }
 
 
-int applyButton(const Button *b, int value) {
+int applyButton(const Button *b, const int input) {
+  int result = 0;
+  
   switch (b->type) {
   case BT_APPEND:
-    return value * 10 + b->value1;
+    result = input * 10 + b->value1;
+    break;
   case BT_MULT:
-    return value * b->value1;
+    result = input * b->value1;
+    break;
   case BT_DIV:
-    return value / b->value1;
+    result = input / b->value1;
+    break;
   case BT_REPLACE:
     {
-      if (value == 0 && b->value1 == 0)
-        return b->value2;
-      
-      int output = 0, factor = 1;
+      if (input == 0 && b->value1 == 0) {
+        result = b->value2;
+        break;
+      }
+
+      int factor = 1;
+      int value = input;
       while (value) {
         int digit = value % 10;
         value = value / 10;
         if (digit == b->value1) {
           digit = b->value2;
         }
-        output += factor * digit;
+        result += factor * digit;
         factor *= 10;
       }
-      return output;
     }
+    break;
     
   case BT_OCT:
     {
-      int output = 0, factor = 1;
+      int factor = 1;
+      int value = input;
       while (value) {
         int octet = value % 8;
         value = value / 8;
-        output += factor * octet;
+        result += factor * octet;
         factor *= 10;
       }
-      return output;
     }
+    break;
     
   case BT_BKSP:
-    return value / 10;
+    result = input / 10;
+    break;
   }
 
-  return 0;
+  // if the result exceeds 9999, return the input value
+  if (result > 9999)
+    return input;
+  else
+    return result;
 }
 
 
@@ -161,6 +175,7 @@ void parseInput(const char *line, int *n_buttons, Button **buttonsp) {
 }
 
 
+// unit tests for each button type
 void test() {
   Button b;
   b.type = BT_APPEND;
@@ -174,6 +189,11 @@ void test() {
   assert(applyButton(&b, 0) == 0);
   assert(applyButton(&b, 3) == 6);
   assert(applyButton(&b, 123) == 246);
+  assert(applyButton(&b, 450) == 900);
+  assert(applyButton(&b, 900) == 1800);
+  assert(applyButton(&b, 1800) == 3600);
+  assert(applyButton(&b, 3600) == 7200);
+  assert(applyButton(&b, 7200) == 7200);
 
   b.type = BT_DIV;
   b.value1 = 3;
@@ -187,8 +207,8 @@ void test() {
   assert(applyButton(&b, 0) == 0);
   assert(applyButton(&b, 2) == 7);
   assert(applyButton(&b, 20) == 70);
-  assert(applyButton(&b, 13579) == 13579);
-  assert(applyButton(&b, 12529) == 17579);
+  assert(applyButton(&b, 1357) == 1357);
+  assert(applyButton(&b, 2529) == 7579);
 
   b.value1 = 0;
   b.value2 = 7;
@@ -203,15 +223,19 @@ void test() {
   assert(applyButton(&b, 15) == 17);  
   assert(applyButton(&b, 16) == 20);  
   assert(applyButton(&b, 64) == 100);
-  assert(applyButton(&b, 12345) == 30071);
+  assert(applyButton(&b, 1234) == 2322);
+  assert(applyButton(&b, 2322) == 4422);
+  assert(applyButton(&b, 4422) == 4422);  // 10506 overflows
 
   b.type = BT_BKSP;
   assert(applyButton(&b, 0) == 0);
   assert(applyButton(&b, 3) == 0);
   assert(applyButton(&b, 30) == 3);
   assert(applyButton(&b, 39) == 3);
-  assert(applyButton(&b, 12345) == 1234);
-  
+  assert(applyButton(&b, 1234) == 123);
+  assert(applyButton(&b, 123) == 12);
+  assert(applyButton(&b, 12) == 1);
+  assert(applyButton(&b, 1) == 0);
   
   printf("test ok\n");
 }
@@ -285,8 +309,37 @@ void part1(int n_buttons, const Button *buttons) {
 }
 
 
-void part2(int n_buttons, const Button *buttons) {
+/* Recursively try pushing every button at every value seen. */
+void tryButtons(int value, int visited[],
+                int n_buttons, const Button *buttons) {
 
+  assert(0 <= value && value <= 9999);
+  if (visited[value]) return;
+  visited[value] = 1;
+
+  for (int b=0; b < n_buttons; ++b) {
+    int output = applyButton(buttons + b, value);
+    if (!visited[output])
+      tryButtons(output, visited, n_buttons, buttons);
+  }
+}
+
+
+void part2(int n_buttons, const Button *buttons) {
+  /* Array of flags noting which values have been processed already.
+     The maximum value is 9999, so visited[] only needs to contain 10000
+     elements. */
+  int visited[10000] = {0};
+
+  // starting at 0, recursively try every button
+  tryButtons(0, visited, n_buttons, buttons);
+
+  int sum = 0;
+  for (int i=0; i < 10000; ++i)
+    if (visited[i])
+      sum += i;
+
+  printf("%d\n", sum);
 }
 
 
@@ -308,7 +361,7 @@ int main(int argc, char **argv) {
   // test();
   
   part1(n_buttons, buttons);
-  // part2(n_buttons, buttons);
+  part2(n_buttons, buttons);
 
   free(buttons);
 
