@@ -3,6 +3,8 @@
 
   Count reachable values given a set of number transformations.
 
+  This gave me flashbacks to Keypad Conundrum (2024 day 21)
+
   Ed Karrels, ed.karrels@gmail.com, December 2026
 */
 
