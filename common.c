@@ -1144,3 +1144,342 @@ int64_t heapPop(LongVector *v) {
   heapSiftDown(v, 0);
   return result;
 }
+
+
+void Fraction_set(Fraction *f, int64_t numer, int64_t denom) {
+  f->numer = numer;
+  f->denom = denom;
+  Fraction_reduce(f);
+}
+  
+  
+void Fraction_reduce(Fraction *f) {
+  // undefined
+  if (f->denom == 0) Fraction_div_by_zero(f);
+
+  // zero
+  if (f->numer == 0) {
+    f->denom = 1;
+    return;
+  }
+
+  if (f->denom < 0) {
+    f->denom *= -1;
+    f->numer *= -1;
+  }
+
+  int64_t divisor = gcd(f->numer, f->denom);
+  f->numer /= divisor;
+  f->denom /= divisor;
+}
+  
+void Fraction_add(Fraction *result, Fraction *a, Fraction *b) {
+  // use tmp in case result is also a or b
+  int64_t tmp = a->denom * b->denom;
+  result->numer = a->numer * b->denom + b->numer * a->denom;
+  result->denom = tmp;
+  Fraction_reduce(result);
+}
+  
+void Fraction_mult(Fraction *result, Fraction *a, Fraction *b) {
+  result->numer = a->numer * b->numer;
+  result->denom = a->denom * b->denom;
+  Fraction_reduce(result);
+}
+
+int Fraction_equals_int(Fraction *f, int64_t value) {
+  return f->denom == 1 && f->numer == value;
+}
+  
+
+// This will be called if there is an attempt to create a Fraction
+// with a denominator of zero. It will output an error and then perform
+// the division by zero to cause a runtime error.
+void Fraction_div_by_zero(Fraction *f) {
+  fprintf(stderr, "Error creating fraction %" PRIi64 "/%" PRIi64 "\n",
+          f->numer, f->denom);
+  f->numer = f->numer / f->denom;
+}
+
+void testFraction() {
+  Fraction a, b, result;
+
+  Fraction_set(&a, 3, 1);
+  assert(a.numer == 3 && a.denom == 1);
+  Fraction_set(&a, 9, 3);
+  assert(a.numer == 3 && a.denom == 1);
+  Fraction_set(&a, -300, -100);
+  assert(a.numer == 3 && a.denom == 1);
+
+  a.denom = 5;
+  Fraction_reduce(&a);
+  assert(a.numer == 3 && a.denom == 5);
+  a.numer = 25;
+  Fraction_reduce(&a);
+  assert(a.numer == 5 && a.denom == 1);
+
+  Fraction_set(&b, 2, 1);
+  Fraction_set(&a, 1, 3);
+  Fraction_add(&result, &a, &b);
+  assert(result.numer == 7 && result.denom == 3);
+
+  Fraction_add(&result, &result, &a);
+  assert(result.numer == 8 && result.denom == 3);
+
+  Fraction_add(&result, &result, &result);
+  assert(result.numer == 16 && result.denom == 3);
+  
+  Fraction_set(&b, 20, -3);
+  assert(b.numer == -20 && b.denom == 3);
+  Fraction_add(&result, &result, &b);
+  assert(result.numer == -4 && result.denom == 3);
+
+  Fraction_set(&a, 4, 1);
+  Fraction_set(&b, 1, 7);
+  Fraction_mult(&result, &a, &b);
+  assert(result.numer == 4 && result.denom == 7);
+
+  Fraction_set(&a, 2, 15);
+  Fraction_set(&b, 60, 1);
+  Fraction_mult(&result, &a, &b);
+  assert(result.numer == 8 && result.denom == 1);
+  
+  printf("testFraction ok\n");
+}
+
+
+// create matrix of all zeros
+void Matrix_init(Matrix *m, int height, int width) {
+  m->height = height;
+  m->width = width;
+  int64_t count = height * width;
+  m->data = (Fraction*) malloc(sizeof(Fraction) * count);
+  Fraction zero = {0, 1};
+  for (int64_t i=0; i < count; ++i)
+    Fraction_set(m->data + i, 0, 1);
+}
+
+
+void Matrix_destroy(Matrix *m) {
+  free(m->data);
+}
+
+
+#define Matrix_ptr(m,row,col) ((m)->data + ((row) * (m)->width + (col)))
+
+Fraction Matrix_get(Matrix *m, int row, int col) {
+  return *Matrix_ptr(m, row, col);
+}
+  
+void Matrix_read(Matrix *m, int row, int col, Fraction *entry) {
+  *entry = *Matrix_ptr(m, row, col);
+}
+  
+void Matrix_set(Matrix *m, int row, int col, Fraction value) {
+  Fraction *f = Matrix_ptr(m, row, col);
+  *f = value;
+}
+
+void Matrix_seti(Matrix *m, int row, int col, int64_t value) {
+  Fraction *f = Matrix_ptr(m, row, col);
+  f->numer = value;
+  f->denom = 1;
+}
+  
+void Matrix_setp(Matrix *m, int row, int col, Fraction *value) {
+  Fraction *f = Matrix_ptr(m, row, col);
+  *f = *value;
+}
+  
+void Matrix_swap_rows(Matrix *m, int row1, int row2) {
+  Fraction tmp, *r1, *r1_end, *r2;
+  r1 = Matrix_ptr(m, row1, 0);
+  r1_end = r1 + m->width;
+  r2 = Matrix_ptr(m, row2, 0);
+  for (; r1 < r1_end; ++r1, ++r2) {
+    tmp = *r1;
+    *r1 = *r2;
+    *r2 = tmp;
+  }
+}
+    
+  
+void Matrix_scale_row(Matrix *m, int row, Fraction *factor) {
+  Fraction *p = Matrix_ptr(m, row, 0);
+  Fraction *end = p + m->width;
+  for (; p < end; ++p)
+    Fraction_mult(p, p, factor);
+}
+
+  
+void Matrix_add_scaled_row(Matrix *m, int dest_row, int addend_row,
+                           Fraction *factor) {
+  Fraction tmp, *dest, *dest_end, *add;
+  dest = Matrix_ptr(m, dest_row, 0);
+  dest_end = dest + m->width;
+  add = Matrix_ptr(m, addend_row, 0);
+  for (; dest < dest_end; ++dest, ++add) {
+    Fraction tmp;
+    Fraction_mult(&tmp, add, factor);
+    Fraction_add(dest, dest, &tmp);
+  }
+}
+  
+void Matrix_row_reduce(Matrix *m) {
+  int pivot_col = 0, pivot_row = 0;
+  Fraction *entry, factor;
+
+  while (pivot_col < m->width) {
+    // printf("pivot_row=%d, pivot_col=%d\n", pivot_row, pivot_col);
+    
+    // find first row with a nonzero entry in this column
+    int first_nonzero_row = pivot_row;
+    for (; first_nonzero_row < m->height; first_nonzero_row++) {
+      entry = Matrix_ptr(m, first_nonzero_row, pivot_col);
+      if (entry->numer != 0)
+        break;
+    }
+
+    // entire column is zero. move on
+    if (first_nonzero_row == m->height) {
+      pivot_col++;
+      continue;
+    }
+
+    // move nonzero entry into current row
+    if (first_nonzero_row != pivot_row) {
+      Matrix_swap_rows(m, pivot_row, first_nonzero_row);
+      // printf("swap rows %d and %d\n", pivot_row, first_nonzero_row);
+      // Matrix_print(m);
+    }
+
+    // make leading entry 1
+    entry = Matrix_ptr(m, pivot_row, pivot_col);
+    assert(entry->numer != 0);
+    if (!Fraction_equals_int(entry, 1)) {
+      Fraction_set(&factor, entry->denom, entry->numer);
+      Matrix_scale_row(m, pivot_row, &factor);
+      // printf("scale row %d by %ld/%ld\n", pivot_row,
+      // (long)factor.numer, (long)factor.denom);
+      // Matrix_print(m);
+    }
+    assert(Fraction_equals_int(entry, 1));
+
+    // clear out rows below leading entry
+    for (int row=pivot_row+1; row < m->height; ++row) {
+      entry = Matrix_ptr(m, row, pivot_col);
+      if (entry->numer == 0) continue;
+      Fraction_set(&factor, -entry->numer, entry->denom);
+      Matrix_add_scaled_row(m, row, pivot_row, &factor);
+      /* printf("add %ld/%ld * row %d to row %d\n", */
+      /*        (long)factor.numer, (long)factor.denom, */
+      /*        pivot_row, row); */
+      /* Matrix_print(m); */
+    }
+
+    ++pivot_row;
+    ++pivot_col;
+  }
+
+  // now back-propagate to clear out zeros above pivot entries
+  for (pivot_row = m->height-1; pivot_row >= 0; --pivot_row) {
+    // find first nonzero entry
+    for (pivot_col = 0; pivot_col < m->width; ++pivot_col) {
+      entry = Matrix_ptr(m, pivot_row, pivot_col);
+      if (entry->numer != 0) {
+        // should be 1
+        assert(Fraction_equals_int(entry, 1));
+        break;
+      }
+    }
+
+    // empty row
+    if (pivot_col == m->width) continue;
+
+    // zero-out entries above this pivot
+    for (int row=0; row < pivot_row; ++row) {
+      entry = Matrix_ptr(m, row, pivot_col);
+      if (entry->numer == 0) continue;
+      Fraction_set(&factor, -entry->numer, entry->denom);
+      Matrix_add_scaled_row(m, row, pivot_row, &factor);
+      /* printf("zero out row %d col %d\n", row, pivot_col); */
+      /* printf("add %ld/%ld * row %d to row %d\n", */
+      /*        (long)factor.numer, (long)factor.denom, */
+      /*        pivot_row, row); */
+      /* Matrix_print(m); */
+    }
+  }
+}
+
+/* max length value -9223372036854775808/9223372036854775808 */
+void Matrix_format_cell(Matrix *m, int row, int col, char buf[41]) {
+  Fraction *entry = Matrix_ptr(m, row, col);
+  if (entry->denom ==1) {
+    snprintf(buf, 41, "%" PRIi64, entry->numer);
+  } else {
+    snprintf(buf, 41, "%" PRIi64 "/%" PRIi64, entry->numer, entry->denom);
+  }
+}
+
+int Matrix_col_max_formatted_width(Matrix *m, int col) {
+  char buf[41];
+  int max = 0;
+  for (int row=0; row < m->height; ++row) {
+    Matrix_format_cell(m, row, col, buf);
+    int len = strlen(buf);
+    if (len > max) max = len;
+  }
+  return max;
+}
+
+void Matrix_print(Matrix *m) {
+  int line_len = 0;
+  int *col_widths = (int*) malloc(sizeof(int) * m->width);
+  for (int col=0; col < m->width; ++col) {
+    col_widths[col] = Matrix_col_max_formatted_width(m, col);
+    if (col > 0) line_len++;
+    line_len += col_widths[col];
+  }
+
+  char *line = (char*) malloc(line_len + 1);
+  line[line_len] = 0;
+
+  char buf[41];  // for each entry
+  for (int row=0; row < m->height; ++row) {
+    memset(line, ' ', line_len);
+    int pos = 0;
+    for (int col=0; col < m->width; ++col) {
+      Matrix_format_cell(m, row, col, buf);
+      int len = strlen(buf);
+      memcpy(line + pos + col_widths[col] - len, buf, len);
+      pos += col_widths[col] + 1;
+    }
+    puts(line);
+  }
+
+  free(line);
+  free(col_widths);
+}
+
+
+void testMatrix() {
+  Matrix m;
+  Matrix_init(&m, 3, 6);
+  int rows[3][6] = {
+    0, 3, -6, 6, 4, -5,
+    3, -7, 8, -5, 8, 9,
+    3, -9, 12, -9, 6, 15
+  };
+
+  for (int r=0; r < 3; ++r)
+    for (int c=0; c < 6; ++c)
+      Matrix_seti(&m, r, c, rows[r][c]);
+  Matrix_print(&m);
+
+  Matrix_row_reduce(&m);
+  printf("\n");
+  Matrix_print(&m);
+  
+
+  Matrix_destroy(&m);
+}

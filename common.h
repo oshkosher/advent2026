@@ -351,4 +351,46 @@ int64_t intpow10(int p);
 void heapAdd(LongVector *v, int64_t value);
 int64_t heapPop(LongVector *v);
 
+typedef struct {
+  int64_t numer, denom;
+} Fraction;
+
+void Fraction_set(Fraction *f, int64_t numer, int64_t denom);
+void Fraction_reduce(Fraction *f);
+void Fraction_add(Fraction *result, Fraction *a, Fraction *b);
+void Fraction_mult(Fraction *result, Fraction *a, Fraction *b);
+int Fraction_equals_int(Fraction *f, int64_t value);
+
+// This will be called if there is an attempt to create a Fraction
+// with a denominator of zero. It will output an error and then perform
+// the division by zero to cause a runtime error.
+void Fraction_div_by_zero(Fraction *f);
+
+void testFraction();
+
+/* Little Linear Algebra library */
+typedef struct {
+  int height, width;
+  Fraction *data;
+} Matrix;
+
+// create matrix of all zeros
+void Matrix_init(Matrix *m, int height, int width);
+void Matrix_destroy(Matrix *m);
+Fraction Matrix_get(Matrix *m, int row, int col);
+Fraction* Matrix_ptr(Matrix *m, int row, int col);
+void Matrix_read(Matrix *m, int row, int col, Fraction *entry);
+void Matrix_set(Matrix *m, int row, int col, Fraction value);
+void Matrix_seti(Matrix *m, int row, int col, int64_t value);
+void Matrix_setp(Matrix *m, int row, int col, Fraction *value);
+void Matrix_swap_rows(Matrix *m, int row1, int row2);
+void Matrix_scale_row(Matrix *m, int row, Fraction *factor);
+void Matrix_add_scaled_row(Matrix *m, int dest_row, int addend_row,
+                           Fraction *factor);
+void Matrix_row_reduce(Matrix *m);
+void Matrix_format_cell(Matrix *m, int row, int col, char buf[41]);
+int Matrix_col_max_formatted_width(Matrix *m, int col);
+void Matrix_print(Matrix *m);
+void testMatrix();
+
 #endif // __ADVENT_COMMON_H__
