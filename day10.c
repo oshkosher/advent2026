@@ -85,6 +85,7 @@ void part1(Strings *input) {
   while (readGrid(input, &line_no, &height, &width, &grid)) {
     int soln_steps = solutionSteps(height, width, grid);
     result_product *= soln_steps;
+    free(grid);
   }
   printf("%ld\n", (long)result_product);
 }
