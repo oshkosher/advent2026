@@ -1,6 +1,8 @@
 /*
   Advent of Code 2026, Day 9: Peaceful Parlor
 
+  Inferring cell values based on adjacent cells, and tracing loops in grid.
+
   Ed Karrels, ed.karrels@gmail.com, December 2026
 */
 
@@ -54,6 +56,28 @@ int64_t printingCost(int height, int width, char **grid) {
 }
 
 
+const char *PIPES[256] = {
+  ['.'] = " ",
+  ['#'] = "#",
+  ['|'] = "│",
+  ['-'] = "─",
+  ['F'] = "┌",
+  ['7'] = "┐",
+  ['L'] = "└",
+  ['J'] = "┘"
+};
+
+
+
+void printTraces(char **grid) {
+  for (char *row = *grid; row; row = *(++grid)) {
+    for (char *p = row; *p; ++p)
+      fputs(PIPES[*p], stdout);
+    putchar('\n');
+  }
+}
+
+
 /* Returns 1 if a cell with this value connects in the given direction.
    For example, | connects NORTH and SOUTH.
    7 connects WEST and SOUTH. */
@@ -73,7 +97,32 @@ int connectsInDirection(char value, int dir) {
 }
 
 
-int traceMayConnect(int dirs[4], char trace) {
+/* Given a direction coming into a pipe, returns the outgoing direction.
+   otherEnd(|, NORTH) = NORTH
+   otherEnd(7, EAST) = SOUTH */
+int otherEnd(char trace, int incoming_dir) {
+  switch (trace) {
+  case '|':
+    return incoming_dir == SOUTH ? SOUTH : NORTH;
+  case '-':
+    return incoming_dir == WEST ? WEST : EAST;
+  case '7':
+    return incoming_dir == EAST ? SOUTH : WEST;
+  case 'J':
+    return incoming_dir == EAST ? NORTH : WEST;
+  case 'L':
+    return incoming_dir == WEST ? NORTH : EAST;
+  case 'F':
+    return incoming_dir == WEST ? SOUTH : EAST;
+  default:
+    fprintf(stderr, "Invalid trace for otherEnd: '%c'\n", trace);
+    exit(1);
+    return NORTH;
+  }
+}
+
+
+int traceMayConnect(const int dirs[4], char trace) {
   for (int d=0; d < 4; ++d) {
     int connects = connectsInDirection(trace, d);
     if (connects && dirs[d] == NO)
@@ -83,22 +132,31 @@ int traceMayConnect(int dirs[4], char trace) {
   }
   return 1;
 }
-  
+
+
+/* Given MAYBE/YES/NO in each direction, fill possible[] with all the
+   possible traces a cell could be, and return the number of entries
+   in possible[]. */
+int listPossibleTraces(char possible[7], const int dirs[4]) {
+  int n_possible = 0;
+  for (int i=0; i < 6; ++i) {
+    char trace = TRACES[i];
+    if (traceMayConnect(dirs, trace))
+      possible[n_possible++] = trace;
+  }
+  possible[n_possible] = 0;
+  return n_possible;
+}
 
 
 /* Given MAYBE/YES/NO in each direction, return the appropriate trace
    or '.' if ambiguous. */
 char chooseConnection(int dirs[4]) {
-  int n_possible = 0;
-  int list_possible_traces[6];
-  for (int i=0; i < 6; ++i) {
-    char trace = TRACES[i];
-    if (traceMayConnect(dirs, trace))
-      list_possible_traces[n_possible++] = trace;
-  }
+  char possible[7];
+  int n_possible = listPossibleTraces(possible, dirs);
 
   if (n_possible == 1) {
-    return list_possible_traces[0];
+    return possible[0];
   } else {
     return '.';
   }
@@ -220,8 +278,121 @@ void part1(int height, int width, char **grid) {
 }
 
 
-void part2(Strings *input) {
+typedef struct {
+  int height, width;
+  char **grid;
+  int n_obstructions;
+} RecursionData;
 
+
+int nextEmpty(Point *p, RecursionData *data) {
+  for (int r=0; r < data->height; ++r) {
+    for (int c=0; c < data->width; ++c) {
+      if (data->grid[r][c] == '.') {
+        p->r = r;
+        p->c = c;
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+
+/* Follow the trace starting from (start_r, start_c) to see if it forms a loop.
+   If so, return 1, else 0;
+   If the loop fills the grid, set *is_complete to 1. */
+int isLoop(RecursionData *data, int start_r, int start_c,
+          int *is_complete) {
+
+  *is_complete = 0;
+  Point p = {start_r, start_c};
+  char trace = data->grid[p.r][p.c];
+  if (trace == '#' || trace == '.')
+    return 0;
+
+  int dir =
+    (trace == '|' || trace == '7' || trace == 'F') ? SOUTH
+    : (trace == '-' || trace == 'L') ? EAST
+    : WEST;
+
+  int loop_len = 0;
+  movep(&p, dir, 1);
+  while (1) {
+    trace = data->grid[p.r][p.c];
+    assert(trace != '#');
+    if (trace == '.') return 0;
+    loop_len++;
+    if (p.r == start_r && p.c == start_c) break;
+    dir = otherEnd(trace, dir);
+    movep(&p, dir, 1);
+  }
+
+  // printf("from %d,%d loop of length %d found\n", start_r, start_c, loop_len);
+  // printTraces(data->grid);
+  
+  *is_complete = (loop_len == data->height * data->width
+                  - data->n_obstructions);
+  return 1;
+}
+
+
+
+int solveRecurse(RecursionData *data) {
+  Point p, adj;
+
+  // no more empty cells, we're done
+  if (!nextEmpty(&p, data)) return 1;
+  
+  int dirs[4];
+  for (int d=0; d < 4; ++d)
+    dirs[d] = pathFrom(data->height, data->width, data->grid,
+                       p.r, p.c, d);
+
+  int is_complete_loop;
+  char possible[7];
+  int n_poss = listPossibleTraces(possible, dirs);
+  for (int pi = 0; pi < n_poss; ++pi) {
+    data->grid[p.r][p.c] = possible[pi];
+    if (isLoop(data, p.r, p.c, &is_complete_loop)) {
+      if (is_complete_loop) {
+        // printf("complete loop found!\n");
+        return 1;
+      } else {
+        continue;
+      }
+    }
+    if (solveRecurse(data)) return 1;
+  }
+  data->grid[p.r][p.c] = '.';
+  return 0;
+}
+
+
+void part2(int height, int width, char **grid) {
+  RecursionData recurse = {height, width, grid};
+  recurse.n_obstructions = 0;
+  for (int r=0; r < height; ++r)
+    for (int c=0; c < width; ++c)
+      if (grid[r][c] == '#')
+        recurse.n_obstructions++;
+
+  /*
+  printf("starting point:\n");
+  printTraces(grid);
+  printf("\n");
+  */
+
+  if (solveRecurse(&recurse)) {
+    // printf("solved\n");
+  } else {
+    // printf("unsolved\n");
+  }
+  // printTraces(grid);
+  // printf("\n");
+  
+  int64_t cost = printingCost(height, width, grid);
+  printf("%ld\n", (long) cost);
 }
 
 
@@ -235,7 +406,7 @@ int main(int argc, char **argv) {
 
   setAllActions();
   part1(height, width, grid);
-  // part2(input);
+  part2(height, width, grid);
   
   free(grid);
 
