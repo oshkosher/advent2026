@@ -592,6 +592,23 @@ void printGrid(char **grid) {
   }
 }
 
+
+/* Count instances of target character. */
+int gridCount(char **grid, char target) {
+  int count = 0;
+  for (; *grid; ++grid) {
+    const char *row = *grid;
+    while (1) {
+      const char *found = strchr(row, target);
+      if (!found) break;
+      count++;
+      row = found+1;
+    }
+  }
+  return count;
+}
+
+
 /* Searches for first instance of target. If found, store coordinates in
    *coord and return 1. Returns 0 if not found. */
 int gridSearch(char **grid, char target, Point *coord) {
@@ -1483,3 +1500,71 @@ void testMatrix() {
 
   Matrix_destroy(&m);
 }
+
+
+#define FNV_HASH_INIT 2166136261u
+#define FNV_HASH_PERMUTE 16777619
+
+uint32_t hash(const void *data_v, size_t size) {
+  const unsigned char *data = (const unsigned char*) data_v;
+  uint32_t hash = FNV_HASH_INIT;
+  for (size_t i=0; i < size; ++i) {
+    hash = hash ^ data[i];
+    hash = hash * FNV_HASH_PERMUTE;
+  }
+  return hash;
+}
+
+
+uint32_t hashString(const char *str) {
+  const unsigned char *p = (const unsigned char *) str;
+  uint32_t hash = FNV_HASH_INIT;
+  for (; *p; ++p) {
+    hash = hash ^ *p;
+    hash = hash * FNV_HASH_PERMUTE;
+  }
+  return hash;
+}
+
+
+void StringMap_init(StringMap *map, int init_capacity) {
+  map->size = 0;
+  
+  // set a minimum size of 2, so at least one element can be added before
+  // the table grows
+  map->capacity = init_capacity < 2 ? 2 : init_capacity;
+
+  map->table = (StringMapEntry*) calloc(sizeof(StringMapEntry), map->capacity);
+  assert(map->table);
+}
+
+  
+void StringMap_destroy(StringMap *map) {
+  assert(map->table);
+  StringMapEntry *entry = map->table;
+  StringMapEntry *end = map->table + map->capacity;
+  for (; entry < end; ++entry)
+    if (entry->key) free(entry->key);
+  free(map->table);
+}
+
+// find a home for this key. 
+static StringMapEntry* StringMap_find_entry(StringMap *map, const char *key) {
+  return 0;
+}
+  
+// returns 1 this was a new entry, otherwise 0
+int StringMap_set_ptr(StringMap *map, const char *key, void *value) {
+  return 0;
+}
+
+
+// returns 1 this was a new entry, otherwise 0
+int StringMap_set_int(StringMap *map, const char *key, int64_t value);
+// returns NULL if not found
+StringMapEntry* StringMap_find(StringMap *map, const char *key);
+// returns NULL if not found
+void* StringMap_get_ptr(StringMap *map, const char *key);
+// returns 0 if not found
+int64_t StringMap_get_int(StringMap *map, const char *key);
+

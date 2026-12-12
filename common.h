@@ -245,6 +245,9 @@ void gridPaste(char **dest, int dest_height, int dest_width,
 
 void printGrid(char **grid);
 
+/* Count instances of target character. */
+int gridCount(char **grid, char target);
+
 /* Searches for first instance of target. If found, store coordinates in
    *coord and return 1. Returns 0 if not found. */
 int gridSearch(char **grid, char target, Point *coord);
@@ -392,5 +395,46 @@ void Matrix_format_cell(Matrix *m, int row, int col, char buf[41]);
 int Matrix_col_max_formatted_width(Matrix *m, int col);
 void Matrix_print(Matrix *m);
 void testMatrix();
+
+
+// hash data with FNV algorithm
+uint32_t hash(const void *data, size_t size);
+
+// hash string with FNV algorithm
+uint32_t hashString(const char *str);
+  
+
+typedef struct {
+  char *key;
+
+  union {
+    void *ptr;
+    int64_t i;
+  } value;
+} StringMapEntry;
+
+
+typedef struct {
+  StringMapEntry *table;
+  int size, capacity;
+  int free_ptrs;
+} StringMap;
+
+
+void StringMap_init(StringMap *map, int init_size);
+void StringMap_destroy(StringMap *map);
+// returns 1 this was a new entry, otherwise 0
+int StringMap_set_ptr(StringMap *map, const char *key, void *value);
+// returns 1 this was a new entry, otherwise 0
+int StringMap_set_int(StringMap *map, const char *key, int64_t value);
+// returns NULL if not found
+StringMapEntry* StringMap_find(StringMap *map, const char *key);
+// returns NULL if not found
+void* StringMap_get_ptr(StringMap *map, const char *key);
+// returns 0 if not found
+int64_t StringMap_get_int(StringMap *map, const char *key);
+// returns 1 if key was found and remove, 0 if not found
+int StringMap_remove(StringMap *map, const char *key);
+
 
 #endif // __ADVENT_COMMON_H__
