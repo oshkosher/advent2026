@@ -6,6 +6,8 @@
 
 #include "common.h"
 
+const int64_t GOAL_VALUE = 2026;
+
 
 /* acc = sign * acc + offset */
 typedef struct {
@@ -40,6 +42,15 @@ void Ranges_destroy(Ranges *rv) {
 }
 
 
+void Ranges_print(Ranges *rv) {
+  printf("%d ranges:", rv->size);
+  Range *end = rv->data + rv->size;
+  for (Range *r = rv->data; r < end; ++r) {
+    printf(" %" PRIi64 ":%" PRIi64, r->start, r->start + r->length - 1);
+  }
+  putchar('\n');
+}
+
 void Ranges_add(Ranges *rv, const Range *r) {
   if (rv->size == rv->capacity) {
     rv->capacity *= 2;
@@ -64,24 +75,35 @@ void Ranges_condense(Ranges *rv) {
   
   qsort(rv->data, rv->size, sizeof(Range), compareRanges);
 
+  /* printf("before condense ");
+     Ranges_print(rv); */
+  
   /* Maintain a read pointer and write pointer.
      They start out aligned, but if a range is absorbed, the read pointer
      will step to the next one while the write pointer stays on the current. */
   Range *w = rv->data, *r = rv->data + 1, *end = rv->data + rv->size;
   while (r < end) {
     assert(w->start <= r->start);
-    
-    // if there's overlap, combine this range and the next
-    if (w->start + w->length >= r->start) {
-      int r_len = r->start + r->length - w->start;
+
+    // if there's no overlap, advance both
+    if (w->start + w->length < r->start) {
+      ++w;
+      *w = *r;
+    } else {
+      // if there's overlap, combine this range and the next
+      int64_t r_len = r->start + r->length - w->start;
       if (r_len > w->length)
         w->length = r_len;
-      ++r;
     }
     
-    ++w;
+    ++r;
   }
+  ++w;
+  
   rv->size = w - rv->data;
+
+  /* printf(" after condense ");
+     Ranges_print(rv); */
 }
 
 
@@ -164,13 +186,13 @@ int64_t invertedRangeStart(Instruction *instr, Range *range) {
 
 
 void part1(Strings *input) {
-  int64_t acc = 412;
+  int64_t acc = GOAL_VALUE;
   Instruction instr;
   for (int i=0; i < Strings_size(input); ++i) {
     const char *line = Strings_get(input, i);
     parseInstruction(&instr, line);
     acc = apply(&instr, acc);
-    printf("%s:  acc = %ld\n", line, (long)acc);
+    // printf("%s:  acc = %ld\n", line, (long)acc);
   }
   printf("%" PRIi64 "\n", acc);
 }
@@ -267,7 +289,7 @@ void part2_v1(Strings *input) {
   LongVector_init(&outs, 100);
   LongVector_init(&ins, 100);
 
-  LongVector_add(&outs, 2026);
+  LongVector_add(&outs, GOAL_VALUE);
 
   Instruction instr;
   for (int line_no = Strings_size(input)-1; line_no >= 0 ; --line_no) {
@@ -417,25 +439,87 @@ void addIncludedRange(Ranges *dest, Instruction *instr, const Range *r) {
 }
 
 
+int64_t applyLastInstructions(int64_t x, Instruction *instrs, int n_instrs,
+                              int starting_instr) {
+  for (int i=starting_instr; i < n_instrs; ++i) {
+    x = apply(&instrs[i], x);
+  }
+  return x;
+}
+
+
+int testLastInstructions(int should_match, int64_t x,
+                          Instruction *instrs, int n_instrs,
+                          int starting_instr) {
+  int64_t result = applyLastInstructions(x, instrs, n_instrs, starting_instr);
+  if (result == GOAL_VALUE) {
+    if (should_match) return 1;
+    printf("Error: starting at instruction %d, %" PRIi64 " yields 2026 "
+           "but shouldn't\n", starting_instr, x);
+    return 0;
+  } else {
+    if (!should_match) return 1;
+    printf("Error: starting at instruction %d, %" PRIi64 " yields %" PRIi64
+           ", not 2026\n", starting_instr, x, result);
+    return 0;
+  }
+}
+
+
+/* Check that if you apply instructions instr_no..(n_instrs-1) to
+   all the values in range_list, you get 2026.
+
+   Do this by checking that the values just inside every range work,
+   and that the values just outside every range don't work.
+*/
+int testRanges(Ranges *range_list, Instruction *instrs, int n_instrs,
+                int starting_instr) {
+  
+  for (int ri=0; ri < range_list->size; ++ri) {
+    Range *r = range_list->data + ri;
+    if (!testLastInstructions(0, r->start-1, instrs, n_instrs, starting_instr))
+      return 0;
+    if (!testLastInstructions(1, r->start, instrs, n_instrs, starting_instr))
+      return 0;
+    if (!testLastInstructions(1, r->start + r->length - 1, instrs, n_instrs,
+                              starting_instr))
+      return 0;
+    if (!testLastInstructions(0, r->start + r->length, instrs, n_instrs,
+                              starting_instr))
+      return 0;
+  }
+  return 1;
+}
+  
+
+
 void part2_v2(Strings *input) {
   Ranges range_list1, range_list2;
   Ranges_init(&range_list1);
   Ranges_init(&range_list2);
   Ranges *range_list = &range_list1, *next_range_list = &range_list2;
 
-  Range range = {2026, 1};
+  Range range = {GOAL_VALUE, 1};
   Ranges_add(range_list, &range);
 
-  Instruction instr;
+  // parse all the instructions
+  int n_instrs = input->size;
+  Instruction *instrs = (Instruction*)
+    malloc(sizeof(Instruction) * n_instrs);
+
   for (int line_no = Strings_size(input)-1; line_no >= 0 ; --line_no) {
     const char *line = Strings_get(input, line_no);
-    parseInstruction(&instr, line);
+    parseInstruction(instrs + line_no, line);
+  }
 
-    if (!instr.cond) {
+  for (int instr_no = n_instrs - 1; instr_no >= 0; --instr_no) {
+    Instruction *instr = instrs + instr_no;
+
+    if (!instr->cond) {
       // no condition, just invert all the ranges
       for (int i=0; i < range_list->size; ++i) {
         Range *r = range_list->data + i;
-        r->start = invertedRangeStart(&instr, r);
+        r->start = invertedRangeStart(instr, r);
       }
 
       /* XXX no need to sort--if sign == +1 they're still ordered,
@@ -449,14 +533,14 @@ void part2_v2(Strings *input) {
         Range *r = range_list->data + i;
         
         // include ranges which do not meet the condition
-        addExcludedRange(next_range_list, &instr, r);
+        addExcludedRange(next_range_list, instr, r);
 
         // include inverted ranges which do meet the condition
         Range inverted = {
-          invertedRangeStart(&instr, r),
+          invertedRangeStart(instr, r),
           r->length
         };
-        addIncludedRange(next_range_list, &instr, &inverted);
+        addIncludedRange(next_range_list, instr, &inverted);
       }
 
       // swap in and out
@@ -468,27 +552,35 @@ void part2_v2(Strings *input) {
 
     Ranges_condense(range_list);
 
-    printf("%d \"%s\" %d ranges:", line_no, line, range_list->size);
+    /*
     int64_t input_count = 0;
     for (int i=0; i < range_list->size; ++i) {
       Range *r = range_list->data + i;
       input_count += r->length;
-      printf(" %ld-%ld", (long)r->start, (long)(r->start + r->length - 1));
     }
-    printf("\ntotal %ld values\n\n", (long)input_count);
-    /*
-    for (int i=0; i < outs.size; ++i)
-      printf(" %ld", (long) outs.data[i]);
-    putchar('\n');
+    printf("instr %d, %d ranges, count = %" PRIi64 "\n",
+           instr_no, range_list->size, input_count);
     */
-    fflush(stdout);
+
+    /*
+    if (!testRanges(range_list, instrs, n_instrs, instr_no)) {
+      Ranges_print(range_list);
+      break;
+    }
+    */
     
   }
-
-  // 234373282623239 is too high
   
-  printf("%d\n", range_list->size);
+  // printf("%d\n", range_list->size);
 
+  int64_t input_count = 0;
+  for (int i=0; i < range_list->size; ++i) {
+    Range *r = range_list->data + i;
+    input_count += r->length;
+  }
+  printf("%" PRIi64 "\n", input_count);
+  
+  free(instrs);
   Ranges_destroy(&range_list1);
   Ranges_destroy(&range_list2);
 }
