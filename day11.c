@@ -136,7 +136,8 @@ int parseInstruction(Instruction *in, const char *str) {
     in->cond = 0;
     in->cond_value = 0;
   }
-    
+
+  Strings_destroy(words);
   return 1;
 }
 
