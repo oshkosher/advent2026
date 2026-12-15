@@ -9,6 +9,18 @@
 #include "common.h"
 
 
+typedef struct {
+  int heap_value, heap_idx;
+  int cost;
+  int n_bots;
+  Point bots[1];
+} State;
+
+
+// m4 -DNAME=StateHeap -DTYPE="State" < heap.c.m4 > state_heap_templategen.c
+#include "state_heap_templategen.c"
+
+
 int readGrid(Strings *input, int *line_no,
              int *height, int *width, char ***grid) {
   int n_lines = Strings_size(input);
@@ -90,9 +102,290 @@ void part1(Strings *input) {
   printf("%ld\n", (long)result_product);
 }
 
+State* State_create(int n_bots) {
+  if (n_bots < 1) n_bots = 1;
+  size_t size = sizeof(State) + sizeof(Point) * (n_bots-1);
+  State *s = (State*) calloc(size, 1);
+  s->n_bots = n_bots;
+  assert(s);
+  return s;
+}
+
+int State_keysEqual(const State *a, const State *b) {
+  if (a->n_bots != b->n_bots) return 0;
+  return !memcmp(a->bots, b->bots, sizeof(Point) * a->n_bots);
+}
+
+
+uint32_t State_keyHash(const State *s) {
+  return hash(s->bots, sizeof(Point) * s->n_bots);
+}
+
+
+int State_is_solved(const State *s, const State *safe_rooms) {
+  assert(s->n_bots == safe_rooms->n_bots);
+  for (int i=0; i < s->n_bots; ++i) {
+    const Point *a = s->bots + i, *b = safe_rooms->bots + i;
+    if (a->r != b->r || a->c != b->c)
+      return 0;
+  }
+  return 1;
+}
+
+
+State* State_copy(const State *s) {
+  State* copy = State_create(s->n_bots);
+  /*
+  copy->cost = s->cost;
+  memcpy(copy->bots, s->bots, sizeof(Point) * s->n_bots);
+  */
+  memcpy(copy, s, sizeof(State) + sizeof(Point) * (s->n_bots - 1));
+  return copy;
+}
+
+void State_print(const State *s, char **grid) {
+  printf("[");
+  for (int i=0; i < s->n_bots; ++i) {
+    if (i > 0) putchar(' ');
+    printf("%d,%d", s->bots[i].r, s->bots[i].c);
+  }
+  printf("] cost=%d\n", s->cost);
+
+  if (grid) {
+    for (int i=0; i < s->n_bots; ++i) {
+      const Point *bot = s->bots + i;
+      grid[bot->r][bot->c] = '@';
+    }
+    printGrid(grid);
+    for (int i=0; i < s->n_bots; ++i) {
+      const Point *bot = s->bots + i;
+      grid[bot->r][bot->c] = '.';
+    }
+  }
+    
+}
+
+
+/* Returns a new state representing this one after every bot has been
+   told to take one step in (direction). */
+State* State_create_moved(const State *s, char **grid, int direction) {
+  State *moved = State_create(s->n_bots);
+  moved->heap_value = moved->cost = s->cost + 1;
+  moved->heap_idx = -1;
+
+  for (int bi=0; bi < s->n_bots; ++bi) {
+    const Point *bot = s->bots + bi;
+    Point adj = move(*bot, direction, 1);
+    if (grid[adj.r][adj.c] == '#') {
+      moved->bots[bi] = *bot;
+    } else {
+      moved->bots[bi] = adj;
+    }
+  }
+
+  return moved;
+}
+
+
+/* Simple closed hash table, linear probing.
+   Capacity will always be a power of two, so
+   hash % capacity == hash & (capacity - 1) */
+typedef struct {
+  int size, capacity;
+  State **slots;
+} StateTable;
+
+
+void StateTable_init(StateTable *table) {
+  table->size = 0;
+  table->capacity = 1024;
+  table->slots = (State**) calloc(sizeof(State*), table->capacity);
+  assert(table->slots);
+}
+
+void StateTable_destroy(StateTable *table) {
+  for (int i=0; i < table->capacity; ++i)
+    if (table->slots[i]) free(table->slots[i]);
+  free(table->slots);
+}
+
+// look up a state where state->bots[] is the key
+int StateTable_find_slot(StateTable *table, State *state) {
+  uint32_t h = State_keyHash(state);
+  int slot = h & (table->capacity - 1);
+
+  while (1) {
+    if (!table->slots[slot] ||
+        State_keysEqual(state, table->slots[slot]))
+      return slot;
+    if (++slot == table->capacity) slot = 0;
+  }
+}
+
+
+void StateTable_grow(StateTable *table) {
+  // save the old table
+  State **old_slots = table->slots;
+  int old_capacity = table->capacity;
+
+  // allocate new table
+  table->capacity *= 2;
+  table->slots = (State**) calloc(sizeof(State*), table->capacity);
+  assert(table->slots);
+
+  // rehash all the items into the new table
+  for (int i=0; i < old_capacity; ++i) {
+    if (old_slots[i]) {
+      int new_slot = StateTable_find_slot(table, old_slots[i]);
+      table->slots[new_slot] = old_slots[i];
+    }
+  }
+}
+
+
+/* Store State object in the table, and take ownership of the object.
+   The object will be free()d in StateTable_destroy. */
+int StateTable_set(StateTable *table, State *state) {
+  int slot = StateTable_find_slot(table, state);
+  if (table->slots[slot] == 0) {
+    // table->slots[slot] = State_copy(state);
+    table->slots[slot] = state;
+    table->size++;
+
+    if (table->size * 2 > table->capacity)
+      StateTable_grow(table);
+    
+    return 1;
+  } else {
+    // this shouldn't happen
+    assert(0);
+    table->slots[slot]->cost = state->cost;
+    return 0;
+  }
+}
+
+
+/* If a table entry matches (key), return it, otherwise NULL */
+State* StateTable_get(StateTable *table, State *key) {
+  int slot = StateTable_find_slot(table, key);
+  return table->slots[slot];
+}
+
+
+int multiSolutionSteps(int height, int width, char **grid) {
+  int n_bots = gridCount(grid, '@');
+  State *state = State_create(n_bots);
+  State *safe_rooms = State_create(n_bots);
+  int bot_id = 0, safe_id = 0;
+  int solution_cost = -1;
+
+  // make a copy of the grid with robots removed for using with State_print()
+  char **grid_copy = gridCopy(grid, height, width);
+  for (int r=0; r < height; ++r)
+    for (int c=0; c < width; ++c)
+      if (grid_copy[r][c] == '@')
+        grid_copy[r][c] = '.';
+  
+  for (int r=0; r < height; ++r) {
+    for (int c=0; c < width; ++c) {
+      if (grid[r][c] == '@') {
+        Point *p = &state->bots[bot_id++];
+        p->r = r;
+        p->c = c;
+      } else if (grid[r][c] == 'S') {
+        Point *p = &safe_rooms->bots[safe_id++];
+        p->r = r;
+        p->c = c;
+      }
+    }
+  }
+
+  /*
+  printf("%d bots: ", n_bots);
+  State_print(state, 0);
+  printf("safe rooms: ");
+  State_print(safe_rooms, 0);
+  */
+
+  StateTable seen_states;
+  StateTable_init(&seen_states);
+  StateHeap state_heap;
+  StateHeap_init(&state_heap, 100);
+  
+  // add initial state to the heap
+  StateHeap_add(&state_heap, state);
+  StateTable_set(&seen_states, state);
+  int max_cost_seen = -1;
+
+  while (1) {
+    // pop lowest-cost state from the heap
+    state = StateHeap_pop(&state_heap);
+    
+    if (state->cost > max_cost_seen) {
+      max_cost_seen = state->cost;
+      printf("cost is up to %d, %d states seen\n", max_cost_seen,
+            seen_states.size);
+    }
+
+    if (State_is_solved(state, safe_rooms)) {
+      printf("SOLVED! ");
+      State_print(state, grid_copy);
+      solution_cost = state->cost;
+      break;
+    }
+
+    // printf("\nstate popped ");
+    // State_print(state, grid_copy);
+
+    // if it is a solved state, we're done
+
+    for (int dir=0; dir < 4; ++dir) {
+      State *moved = State_create_moved(state, grid, dir);
+
+      // printf("try %c: ", "NESW"[dir]);
+      // State_print(moved, grid_copy);
+      
+      State *prev = StateTable_get(&seen_states, moved);
+      if (prev) {
+        // printf("  has been seen with cost %d\n", prev->cost);
+        if (prev->cost > moved->cost) {
+          // printf("  decrease cost\n");
+          prev->heap_value = prev->cost = moved->cost;
+          StateHeap_key_changed(&state_heap, prev);
+        }
+        free(moved);
+      } else {
+        // printf("  is new state\n");
+        StateTable_set(&seen_states, moved);
+        StateHeap_add(&state_heap, moved);
+      }
+
+    }
+  }
+
+  StateHeap_destroy(&state_heap, 0);
+  StateTable_destroy(&seen_states);
+  free(safe_rooms);
+  free(grid_copy);
+  
+  return solution_cost;
+}
+
 
 void part2(Strings *input) {
+  char **grid;
+  int height, width;
+  int line_no = 0;
+  int64_t result_product = 1;
+  
+  while (readGrid(input, &line_no, &height, &width, &grid)) {
+    int soln_steps = multiSolutionSteps(height, width, grid);
+    result_product *= soln_steps;
+    free(grid);
+    putchar('\n');
+  }
 
+  printf("%" PRIi64 "\n", result_product);
 }
 
 

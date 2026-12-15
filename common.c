@@ -6,7 +6,8 @@
 #include <stdio.h>
 #include <time.h>
 
-#include "int_vectors.c"
+// #include "int_vectors.c"
+#include "common_vectors.c"
 
 #define STRINGS_INITIAL_CAPACITY 10
 

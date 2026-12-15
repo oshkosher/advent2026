@@ -20,7 +20,8 @@ typedef long long ssize_t;
 #include <mach/mach_time.h>
 #endif
 
-#include "int_vectors.h"
+// #include "int_vectors.h"
+#include "common_vectors.h"
 
 #define UP 0
 #define RIGHT 1
