@@ -87,5 +87,5 @@ day12: day12.c common.o
 	$(CC) -o $@ $^
 
 clean:
-	rm -rf *.o *~ $(EXECS) *.dSYM ranges.[ch]
+	rm -rf *.o *~ $(EXECS) *.dSYM ranges.[ch] common_vectors.[ch]
 

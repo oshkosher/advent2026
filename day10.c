@@ -240,6 +240,7 @@ void StateTable_grow(StateTable *table) {
       table->slots[new_slot] = old_slots[i];
     }
   }
+  free(old_slots);
 }
 
 

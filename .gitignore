@@ -17,8 +17,7 @@ day12
 *.in
 test_day1_2025
 foo*
-ranges.h
-ranges.c
-*templategen.c
-*templategen.h
+ranges.[ch]
+*templategen.[ch]
+common_vectors.[ch]
 
