@@ -1,5 +1,4 @@
-EXECS =  day1 day2 day3 day4 day5 day6 day7 day8 day9 day10 day11
-# day12
+EXECS =  day1 day2 day3 day4 day5 day6 day7 day8 day9 day10 day11 day12
 
 # CC = gcc -std=gnu23 -g -Wall
 
@@ -83,8 +82,11 @@ ranges.c: vector.c.m4
 	m4 -DNAME=Ranges -DTYPE="Range" < vector.c.m4 > ranges.c
 
 
-day12: day12.c common.o
-	$(CC) -o $@ $^
+day12: day12.c common.o day12_traverse_queue_templategen.c
+	$(CC) -o $@ day12.c common.o
+
+day12_traverse_queue_templategen.c: queue.c.m4
+	m4 -DNAME=TraverseQueue -DTYPE="TraverseNode" < $< > $@
 
 clean:
 	rm -rf *.o *~ $(EXECS) *.dSYM ranges.[ch] common_vectors.[ch]

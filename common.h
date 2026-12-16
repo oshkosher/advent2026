@@ -244,6 +244,11 @@ void gridPaste(char **dest, int dest_height, int dest_width,
                int dest_row, int dest_col,
                char **src, int src_height, int src_width);
 
+/* Copy a string into a row of the grid, truncating if necessary */
+void gridPasteRow(char **dest, int dest_width,
+                  int dest_row, int dest_col,
+                  const char *src, int src_length);
+
 void printGrid(char **grid);
 
 /* Count instances of target character. */
@@ -344,6 +349,10 @@ void movep(Point *p, int direction, int distance);
    Returns 0 if p was not modified and moving it would have gone out of bounds*/
 int moveBounded(Point *p, int direction, int distance,
                 int height, int width);
+
+/* returns 1 if a step in the given direction is in bounds and does not
+   land in a cell containing a '#', otherwise 0 */
+int canStep(char **grid, int height, int width, int row, int col, int direction);
 
 /* returns the number of digits in n, including '-' */
 int intlen(int64_t n);

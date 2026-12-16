@@ -586,6 +586,20 @@ void gridPaste(char **dest, int dest_height, int dest_width,
 }
 
 
+/* Copy a string into a row of the grid, truncating if necessary */
+void gridPasteRow(char **dest, int dest_width,
+                  int dest_row, int dest_col,
+                  const char *src, int src_length) {
+  assert(dest_col < dest_width);
+  
+  // truncate copy to fit the grid width
+  if (src_length > dest_width - dest_col)
+    src_length = dest_width - dest_col;
+
+  strncpy(dest[dest_row] + dest_col, src, src_length);
+}
+
+
 void printGrid(char **grid) {
   while (*grid) {
     puts(*grid);
@@ -1082,6 +1096,21 @@ int moveBounded(Point *p, int direction, int distance,
   p->c = new_c;
   return 1;
 }
+
+
+/* returns 1 if a step in the given direction is in bounds and does not
+   land in a cell containing a '#', otherwise 0 */
+int canStep(char **grid, int height, int width, int row, int col, int direction) {
+  switch (direction) {
+  case NORTH: if (--row < 0) return 0; break;
+  case EAST: if (++col >= width) return 0; break;
+  case SOUTH: if (++row >= height) return 0; break;
+  case WEST: if (--col < 0) return 0; break;
+  }
+
+  return grid[row][col] != '#';
+}
+
 
 
 /* returns the number of digits in n, including '-' sign if needed */
