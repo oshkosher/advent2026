@@ -13,7 +13,7 @@ typedef struct {
   int heap_value, heap_idx;
   int cost;
   int n_bots;
-  Point bots[1];
+  Point bots[1];  // allocate extra space to fit n_bots
 } State;
 
 
@@ -60,19 +60,19 @@ void findSafeRecursive(char **grid, int r, int c, int depth,
   }
 
   grid[r][c] = 'x';
-  
+
   findSafeRecursive(grid, r-1, c, depth+1, soln_dist);
   findSafeRecursive(grid, r, c+1, depth+1, soln_dist);
   findSafeRecursive(grid, r+1, c, depth+1, soln_dist);
   findSafeRecursive(grid, r, c-1, depth+1, soln_dist);
 
   grid[r][c] = cell;
-}  
+}
 
 
 int solutionSteps(int height, int width, char **grid) {
   int step_sum = 0;
-  
+
   for (int r=0; r < height; ++r) {
     for (int c=0; c < width; ++c) {
       if (grid[r][c] == '@') {
@@ -93,7 +93,7 @@ void part1(Strings *input) {
   int height, width;
   int line_no = 0;
   int64_t result_product = 1;
-  
+
   while (readGrid(input, &line_no, &height, &width, &grid)) {
     int soln_steps = solutionSteps(height, width, grid);
     result_product *= soln_steps;
@@ -133,7 +133,7 @@ int State_is_solved(const State *s, const State *safe_rooms) {
 }
 
 
-State* State_copy(const State *s) {
+State* State_copy_unused(const State *s) {
   State* copy = State_create(s->n_bots);
   /*
   copy->cost = s->cost;
@@ -149,7 +149,7 @@ void State_print(const State *s, char **grid) {
     if (i > 0) putchar(' ');
     printf("%d,%d", s->bots[i].r, s->bots[i].c);
   }
-  printf("] cost=%d\n", s->cost);
+  printf("] cost=%d togo=%d\n", s->cost, s->heap_value);
 
   if (grid) {
     for (int i=0; i < s->n_bots; ++i) {
@@ -162,7 +162,7 @@ void State_print(const State *s, char **grid) {
       grid[bot->r][bot->c] = '.';
     }
   }
-    
+
 }
 
 
@@ -255,7 +255,7 @@ int StateTable_set(StateTable *table, State *state) {
 
     if (table->size * 2 > table->capacity)
       StateTable_grow(table);
-    
+
     return 1;
   } else {
     // this shouldn't happen
@@ -273,6 +273,82 @@ State* StateTable_get(StateTable *table, State *key) {
 }
 
 
+/* Make an overlay of the grid that lists the minimum distance from a
+   safe room. For example, with this grid:
+
+   # # # # # # # # # # # # # # # # # # #
+   # @ # . . . # @ . . . . # @ . . . . #
+   # . # . # . # . # # # . # . # # # # #
+   # . . . # . # . # . # . # . # . . . #
+   # . # # # # # . # . # . # . # . # . #
+   # . . . . S # . . . # S # . . . # S #
+   # # # # # # # # # # # # # # # # # # #
+
+   The togo overlap would be:
+
+   # # # # # # # # # # # # # # # # # # #
+   # 8 #101112 # 8 7 6 5 4 #1213141516 #
+   # 7 # 9 #13 # 9 # # # 3 #11 # # # # #
+   # 6 7 8 #14 #10 #16 # 2 #10 # 4 3 2 #
+   # 5 # # # # #11 #15 # 1 # 9 # 5 # 1 #
+   # 4 3 2 1 0 #121314 # 0 # 8 7 6 # 0 #
+   # # # # # # # # # # # # # # # # # # #
+
+   Generate it by doing a DFS traversal from each safe room.
+*/
+void recurseSafeRoomDistance(int *togo, int width, char **grid,
+                             int row, int col, int dist) {
+  if (grid[row][col] == '#') return;
+  char save = grid[row][col];
+  grid[row][col] = '#';
+
+  togo[row*width + col] = dist;
+  recurseSafeRoomDistance(togo, width, grid, row-1, col, dist+1);
+  recurseSafeRoomDistance(togo, width, grid, row, col+1, dist+1);
+  recurseSafeRoomDistance(togo, width, grid, row+1, col, dist+1);
+  recurseSafeRoomDistance(togo, width, grid, row, col-1, dist+1);
+
+  grid[row][col] = save;
+}
+  
+
+int *createDistanceFromGoalMap(int height, int width, char **grid,
+                               State *safe_rooms) {
+  int *togo = (int*) calloc(sizeof(int), height * width);
+
+  for (int i=0; i < safe_rooms->n_bots; ++i) {
+    Point *p = safe_rooms->bots + i;
+    recurseSafeRoomDistance(togo, width, grid, p->r, p->c, 0);
+  }
+
+  // print togo overlay
+  /*
+  for (int r=0; r < height; ++r) {
+    for (int c=0; c < width; ++c) {
+      printf("%3d", togo[r*width + c]);
+    }
+    putchar('\n');
+  }
+  putchar('\n');
+  */
+  
+  return togo;
+}
+
+
+/* set state->heap_value to the maximum of the distance-to-goal values
+   at each bot position */
+void setDistanceToGo(State *state, int *togo_map, int width) {
+  int max_togo = 0;
+  for (int i=0; i < state->n_bots; ++i) {
+    Point *p = state->bots + i;
+    int togo = togo_map[p->r * width + p->c];
+    if (togo > max_togo) max_togo = togo;
+  }
+  state->heap_value = max_togo + state->cost;
+}
+
+
 int multiSolutionSteps(int height, int width, char **grid) {
   int n_bots = gridCount(grid, '@');
   State *state = State_create(n_bots);
@@ -282,13 +358,12 @@ int multiSolutionSteps(int height, int width, char **grid) {
 
   // make a copy of the grid with robots removed for using with State_print()
   char **grid_copy = gridCopy(grid, height, width);
-  for (int r=0; r < height; ++r)
-    for (int c=0; c < width; ++c)
-      if (grid_copy[r][c] == '@')
-        grid_copy[r][c] = '.';
-  
+
   for (int r=0; r < height; ++r) {
     for (int c=0; c < width; ++c) {
+      if (grid_copy[r][c] == '@')
+        grid_copy[r][c] = '.';
+
       if (grid[r][c] == '@') {
         Point *p = &state->bots[bot_id++];
         p->r = r;
@@ -301,6 +376,10 @@ int multiSolutionSteps(int height, int width, char **grid) {
     }
   }
 
+  int *togo = createDistanceFromGoalMap(height, width, grid, safe_rooms);
+
+  setDistanceToGo(state, togo, width);
+
   /*
   printf("%d bots: ", n_bots);
   State_print(state, 0);
@@ -312,7 +391,7 @@ int multiSolutionSteps(int height, int width, char **grid) {
   StateTable_init(&seen_states);
   StateHeap state_heap;
   StateHeap_init(&state_heap, 100);
-  
+
   // add initial state to the heap
   StateHeap_add(&state_heap, state);
   StateTable_set(&seen_states, state);
@@ -321,16 +400,20 @@ int multiSolutionSteps(int height, int width, char **grid) {
   while (1) {
     // pop lowest-cost state from the heap
     state = StateHeap_pop(&state_heap);
-    
+
     if (state->cost > max_cost_seen) {
       max_cost_seen = state->cost;
+      /*
       printf("cost is up to %d, %d states seen\n", max_cost_seen,
             seen_states.size);
+      */
     }
 
     if (State_is_solved(state, safe_rooms)) {
+      /*
       printf("SOLVED! ");
-      State_print(state, grid_copy);
+      State_print(state, 0);
+      */
       solution_cost = state->cost;
       break;
     }
@@ -342,16 +425,20 @@ int multiSolutionSteps(int height, int width, char **grid) {
 
     for (int dir=0; dir < 4; ++dir) {
       State *moved = State_create_moved(state, grid, dir);
+      setDistanceToGo(moved, togo, width);
 
       // printf("try %c: ", "NESW"[dir]);
       // State_print(moved, grid_copy);
-      
+
       State *prev = StateTable_get(&seen_states, moved);
       if (prev) {
         // printf("  has been seen with cost %d\n", prev->cost);
         if (prev->cost > moved->cost) {
+          
           // printf("  decrease cost\n");
-          prev->heap_value = prev->cost = moved->cost;
+          prev->heap_value = moved->heap_value;
+          prev->cost = moved->cost;
+          // printf("  changing heap value of heap_idx=%d\n", prev->heap_idx);
           StateHeap_key_changed(&state_heap, prev);
         }
         free(moved);
@@ -368,7 +455,8 @@ int multiSolutionSteps(int height, int width, char **grid) {
   StateTable_destroy(&seen_states);
   free(safe_rooms);
   free(grid_copy);
-  
+  free(togo);
+
   return solution_cost;
 }
 
@@ -378,12 +466,12 @@ void part2(Strings *input) {
   int height, width;
   int line_no = 0;
   int64_t result_product = 1;
-  
+
   while (readGrid(input, &line_no, &height, &width, &grid)) {
     int soln_steps = multiSolutionSteps(height, width, grid);
     result_product *= soln_steps;
     free(grid);
-    putchar('\n');
+    // putchar('\n');
   }
 
   printf("%" PRIi64 "\n", result_product);
@@ -395,10 +483,10 @@ int main(int argc, char **argv) {
   if (argc >= 2) filename = argv[1];
 
   Strings *input = readFileStrings(filename);
-  
+
   part1(input);
   part2(input);
-  
+
   Strings_destroy(input);
 
   return 0;

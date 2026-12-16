@@ -137,12 +137,15 @@ TYPE* NAME()_pop(NAME *h) {
     h->data[0]->heap_idx = 0;
     NAME()_sift_down(h, h->data[0]);
   }
+
+  result->heap_idx = -1;
   return result;
 }
   
 
 void NAME()_key_changed(NAME *h, TYPE *x) {
   int idx = x->heap_idx;
+  if (idx < 0) return;
   
   if (idx > 0) {
     TYPE *parent = h->data[(idx-1)/2];
