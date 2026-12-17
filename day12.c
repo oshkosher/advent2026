@@ -3,6 +3,26 @@
 
   Layered recursive maze.
 
+  Solution strategy:
+  Notice that the mundane version of every room has entrances in the middle
+  of each wall. Find the length of the route from each entrance to every other
+  entrance. Some don't connect, and I'll consider the cost of that connection
+  to be INT_MAX.
+
+  This connectivity cost can be used to compute the cost to enter a cell from
+  one direction and exit it via another. If that cost is INT_MAX then that
+  traversal it not possible.
+
+  Use these connectivity costs to compute a connectivity table for the
+  recursive version of each room one level above the mundane level. Consider
+  this level 1.
+
+  Use the level 1 connectivity costs to compute level 2 connectivity costs,
+  and so on.
+
+  After 8 iterations, the answer should be the cost to enter T from the
+  west side and exit the east side.
+
   Ed Karrels, ed.karrels@gmail.com, December 2026
 */
 
@@ -11,14 +31,18 @@
 
 typedef struct {
   char name;
-  int grid_size;
+  int size;
   char **recursive, **mundane;
 
   // cost to enter mundane version via (entry) and exit via (exit)
   //   = traversal_cost[entry*4 + exit];
   // when entry and exit are sides NESW = [0, 1, 2, 3]
   int traversal_cost[16];
-  
+
+  // These are three UTF-8 strings, of 3 characters each, but probably
+  // not 3 bytes each. Do not deallocate; they point into
+  // CELL_CONNECTION_DRAWINGS
+  const char **connection_drawing;
 } Room;
 
 
@@ -29,6 +53,147 @@ typedef struct {
 
 // m4 -DNAME=TraverseQueue -DTYPE="TraverseNode" < queue.c.m4 > day12_traverse_queue.c
 #include "day12_traverse_queue_templategen.c"
+
+/*
+  I tried expanding each room one level, rendering each cell as a 3x3 drawing
+  depicting the connectivity of the mundane version of each room.
+  Interestingly, just as all the mundane versions only connect at the midpoint
+  along each wall, the expanded versions do the same. For example, here
+  is 'T':
+
+
+                            │                            
+            ─┐    ─┐    ─┐  ├──┬─          ┌──────────   
+             │     │     │  │  │           │             
+ │  │  │     │     │     │  │  │     │  │  │             
+ │  └──┤     └─────┤    ─┴──┤  └─────┤  └──┼───────      
+ │     │           │        │        │     │             
+ │     │  │        │        │        │     │           │ 
+ │     │  ├─────┐  └──┬──┬──┼────    └─    ├────       │ 
+ │     │  │     │     │  │  │              │           │ 
+ │  │  │  │     │     │     │              │        │  │ 
+ └──┴──┴──┘    ─┴─────┘     └───────      ─┼─    ┌──┴──┘ 
+                                           │     │       
+                                           │     │       
+      ─┐    ────┬────────┬──┐           ┌──┴─────┘  ┌─   
+       │        │        │  │           │           │    
+ │     │        │           │  │  │  │  │           │    
+ ├──┐  └─────┬──┤    ─┐     │  │  │  ├──┘  ┌────────┘    
+ │  │        │  │     │     │  │  │  │     │             
+    │        │        │     │  │  │  │     │           │ 
+    └──┬─────┘        └──┬──┴──┤  ├──┴──┬──┴─    ┌─    │ 
+       │                 │     │  │     │        │     │ 
+       │           │     │     │  │     │        │     │ 
+    ┌──┤       ────┼──┬──┘     └──┼─    └────────┴─────┤ 
+    │  │           │  │           │                    │ 
+ │  │  │  │        │  │     │     │                      
+ ├──┘  ├──┤    ────┤  │    ─┤  ┌──┴─────┬──┬──┬──┐       
+ │     │  │        │  │     │  │        │  │  │  │       
+ │     │           │        │  │           │        │    
+─┘    ─┤       ────┘       ─┼──┴────       │        ├────
+       │                    │              │        │    
+       │                    │                       │    
+      ─┘    ──────────┬─────┼──┬──┬──┐        ┌─    │    
+                      │     │  │  │  │        │     │    
+ │                    │     │  │  │  │  │     │     │  │ 
+ └──┐    ─┐    ───────┘    ─┘  │  │  ├──┴─    │     │  │ 
+    │     │                    │  │  │        │     │  │ 
+    │     │                    │  │  │        │  │  │  │ 
+   ─┤    ─┴─────┬──┬────────┬──┘  │  └─      ─┼──┴──┴──┤ 
+    │           │  │        │     │           │        │ 
+    │           │  │        │     │           │          
+    │    ───────┤  │  ┌──┬──┤  ┌──┴──┬──┬─────┴──┬─      
+    │           │  │  │  │  │  │     │  │        │       
+ │  │                          │     │  │        │       
+ ├──┼──┬─────┐                 └──┐  │  ├──┬─    ├────   
+ │  │  │     │                    │  │  │  │     │       
+ │           │                    │  │  │  │     │       
+ │          ─┤    ───────┬─    ┌──┤  │  │  └──┐  └─      
+ │           │           │     │  │  │  │     │          
+ │           │           │        │  │  │     │        │ 
+ │  ┌──┬─────┴──┬──┬─────┼─       │  │  │     └──┬─────┘ 
+ │  │  │        │  │     │        │  │  │        │       
+ │              │        │        │     │  │     │       
+ │          ─┬──┤       ─┼────    │     └──┘     └─────┐ 
+ │           │  │        │        │                    │ 
+             │           │        │           │        │ 
+      ───────┘       ────┴──┬─    └───────────┴─      ─┘ 
+                            │                            
+
+  Looking at the rooms that make up the top wall of T:
+    WsbNTNTcNqvfNvmNTRv
+
+  q is the center. Its connectivity diagram is:
+    ┌───┐
+    │ │ │
+    │─┼─│
+    │ │ │
+    └───┘
+
+  all the rest on that wall (NRTWbcfmsv) have no connectivity from
+  the north wall, so the only way in is via the q at the center.
+  I suspect all rooms at all levels are the same--the only connected
+  cell of each wall is the center cell.
+ */
+
+
+const char *CELL_CONNECTION_DRAWINGS[14 * 3] = {
+  "   ",
+  "   ",
+  "   ", // 0: no connections
+  
+  " │ ",
+  " └─",
+  "   ", // 1: 0-1
+  
+  "   ",
+  " ┌─",
+  " │ ", // 2: 1-2
+  
+  "   ",
+  "─┐ ",
+  " │ ", // 3: 2-3
+  
+  " │ ",
+  "─┘ ",
+  "   ", // 4: 0-3
+  
+  " │ ",
+  " │ ",
+  " │ ", // 5: 0-2
+  
+  "   ",
+  "───",
+  "   ", // 6: 1-3
+  
+  " ╰╮",
+  "╮ ╰",
+  "╰╮ ", // 7: 0-1 2-3
+  
+  "╭╯ ",
+  "╯ ╭",
+  " ╭╯", // 8: 1-2 0-3
+  
+  " │ ",
+  " ├─",
+  " │ ", // 9: 0-1 1-2 0-2
+  
+  "   ",
+  "─┬─",
+  " │ ", // 10: 1-2 1-3 2-3
+  
+  " │ ",
+  "─┤ ",
+  " │ ", // 11: 0-2 0-3 2-3
+  
+  " │ ",
+  "─┴─",
+  "   ", // 12: 0-1 0-3 1-3
+  
+  " │ ",
+  "─┼─",
+  " │ " // 13: all
+};
 
 
 void foundTraversalDistance(Room *room, int entry_wall, int exit_wall,
@@ -45,25 +210,25 @@ void foundTraversalDistance(Room *room, int entry_wall, int exit_wall,
 
 void traverseMundaneRoomBFS(Room *room, int entry_wall,
                             int entry_r, int entry_c) {
-  char **grid = gridCopy(room->mundane, room->grid_size, room->grid_size);
+  char **grid = gridCopy(room->mundane, room->size, room->size);
   TraverseNode entry_node = {entry_r, entry_c, 0};
   TraverseQueue q;
-  
+
   TraverseQueue_init(&q, 20);
   TraverseQueue_push_back(&q, entry_node);
 
   while (!TraverseQueue_is_empty(&q)) {
     TraverseNode node = TraverseQueue_pop_front(&q);
     grid[node.row][node.col] = '#';
-    
+
     if (node.distance > 0) {
       if (node.row == 0) {
         foundTraversalDistance(room, entry_wall, NORTH, node.distance + 1);
         continue;
-      } else if (node.col == room->grid_size-1) {
+      } else if (node.col == room->size-1) {
         foundTraversalDistance(room, entry_wall, EAST, node.distance + 1);
         continue;
-      } else if (node.row == room->grid_size-1) {
+      } else if (node.row == room->size-1) {
         foundTraversalDistance(room, entry_wall, SOUTH, node.distance + 1);
         continue;
       } else if (node.col == 0) {
@@ -74,9 +239,9 @@ void traverseMundaneRoomBFS(Room *room, int entry_wall,
 
     TraverseNode next;
     next.distance = node.distance + 1;
-    
+
     for (int dir=0; dir < 4; ++dir) {
-      if (canStep(grid, room->grid_size, room->grid_size,
+      if (canStep(grid, room->size, room->size,
                   node.row, node.col, dir)) {
         move_rc(&next.row, &next.col, node.row, node.col, dir, 1);
         assert(grid[next.row][next.col] != '#');
@@ -90,14 +255,91 @@ void traverseMundaneRoomBFS(Room *room, int entry_wall,
 }
 
 
+int areConnected(Room *room, int wall1, int wall2) {
+  int conn = room->traversal_cost[wall1 * 4 + wall2];
+  return conn < INT_MAX;
+}
+
+
 void computeTraversalCosts(Room *room) {
   for (int i=0; i < 16; ++i)
     room->traversal_cost[i] = INT_MAX;
 
-  traverseMundaneRoomBFS(room, NORTH, 0,                 room->grid_size/2);
-  traverseMundaneRoomBFS(room, EAST,  room->grid_size/2, room->grid_size-1);
-  traverseMundaneRoomBFS(room, SOUTH, room->grid_size-1, room->grid_size/2);
-  traverseMundaneRoomBFS(room, WEST,  room->grid_size/2, 0);
+  traverseMundaneRoomBFS(room, NORTH, 0,                 room->size/2);
+  traverseMundaneRoomBFS(room, EAST,  room->size/2, room->size-1);
+  traverseMundaneRoomBFS(room, SOUTH, room->size-1, room->size/2);
+  traverseMundaneRoomBFS(room, WEST,  room->size/2, 0);
+
+  // set room->connection_drawing
+  int a = areConnected(room, 0, 1);
+  int b = areConnected(room, 1, 2);
+  int c = areConnected(room, 2, 3);
+  int d = areConnected(room, 0, 3);
+  int e = areConnected(room, 0, 2);
+  int f = areConnected(room, 1, 3);
+
+  room->connection_drawing = NULL;
+  if (a) {
+    if (c) {
+      if (b) {
+        assert(d && e && f);
+        room->connection_drawing = CELL_CONNECTION_DRAWINGS + 13*3;
+      } else {
+        room->connection_drawing = CELL_CONNECTION_DRAWINGS + 7*3;
+      }
+    } else {
+      if (b) {
+        assert(e);
+        room->connection_drawing = CELL_CONNECTION_DRAWINGS + 9*3;
+      } else { // !c !b
+        if (d) {
+          assert(f);
+          room->connection_drawing = CELL_CONNECTION_DRAWINGS + 12*3;
+        } else {
+          room->connection_drawing = CELL_CONNECTION_DRAWINGS + 1*3;
+        }
+      }
+    }
+  }
+
+  else if (b) {  // and !a
+    if (d) {
+      assert(!(a || c || e || f));
+      room->connection_drawing = CELL_CONNECTION_DRAWINGS + 8*3;
+    } else if (c) {
+      assert(f);
+      room->connection_drawing = CELL_CONNECTION_DRAWINGS + 10*3;
+    } else {
+      room->connection_drawing = CELL_CONNECTION_DRAWINGS + 2*3;
+    }
+  }
+
+  else if (c) {  // !a !b
+    if (d) {
+      assert(e);
+      room->connection_drawing = CELL_CONNECTION_DRAWINGS + 11*3;
+    } else {
+      room->connection_drawing = CELL_CONNECTION_DRAWINGS + 3*3;
+    }
+  }
+
+  else if (d) { // !a !b !c
+    room->connection_drawing = CELL_CONNECTION_DRAWINGS + 4*3;
+  }
+
+  else if (e) {
+    room->connection_drawing = CELL_CONNECTION_DRAWINGS + 5*3;
+  }
+
+  else if (f) {
+    room->connection_drawing = CELL_CONNECTION_DRAWINGS + 6*3;
+  }
+
+  else {
+    assert(!(a || b || c || d || e || f));
+    room->connection_drawing = CELL_CONNECTION_DRAWINGS + 0*3;
+  }
+      
 }
 
 
@@ -109,7 +351,7 @@ Room* readRoom(Strings *input, int *line_no) {
   if (*line_no >= input->size) return 0;
 
   Room *room = (Room*) malloc(sizeof(Room));
-  
+
   const char *line = Strings_get(input, *line_no);
   assert(!strncmp(line, "Room \"", 6));
   room->name = line[6];
@@ -117,34 +359,41 @@ Room* readRoom(Strings *input, int *line_no) {
   ++*line_no;
   // blank line
   assert(0 == Strings_get_len(input, *line_no));
-  
+
   ++*line_no;
-  room->grid_size = Strings_get_len(input, *line_no);
-  room->recursive = gridCreate(room->grid_size, room->grid_size, '.');
-  for (int r=0; r < room->grid_size; ++r) {
+  room->size = Strings_get_len(input, *line_no);
+  room->recursive = gridCreate(room->size, room->size, '.');
+  for (int r=0; r < room->size; ++r) {
     assert(*line_no < input->size &&
-           Strings_get_len(input, *line_no) == room->grid_size);
-    gridPasteRow(room->recursive, room->grid_size, r, 0,
-                 Strings_get(input, *line_no), room->grid_size);
+           Strings_get_len(input, *line_no) == room->size);
+    gridPasteRow(room->recursive, room->size, r, 0,
+                 Strings_get(input, *line_no), room->size);
     ++*line_no;
   }
 
   // blank line
   assert(0 == Strings_get_len(input, *line_no));
-  
-  ++*line_no;  
-  room->mundane = gridCreate(room->grid_size, room->grid_size, '.');
-  for (int r=0; r < room->grid_size; ++r) {
+
+  ++*line_no;
+  room->mundane = gridCreate(room->size, room->size, '.');
+  for (int r=0; r < room->size; ++r) {
     assert(*line_no < input->size &&
-           Strings_get_len(input, *line_no) == room->grid_size);
-    gridPasteRow(room->mundane, room->grid_size, r, 0,
-                 Strings_get(input, *line_no), room->grid_size);
+           Strings_get_len(input, *line_no) == room->size);
+    gridPasteRow(room->mundane, room->size, r, 0,
+                 Strings_get(input, *line_no), room->size);
     ++*line_no;
   }
 
   computeTraversalCosts(room);
-  
+
   return room;
+}
+
+
+void Room_destroy(Room *room) {
+  free(room->recursive);
+  free(room->mundane);
+  free(room);
 }
 
 
@@ -162,6 +411,27 @@ void printRoom(Room *room) {
       }
     }
   }
+  // printf("%s\n", room->connection_drawing);
+  printf("┌───┐\n│%s│\n│%s│\n│%s│\n└───┘\n",
+         room->connection_drawing[0],
+         room->connection_drawing[1],
+         room->connection_drawing[2]);
+  putchar('\n');
+}
+
+
+/* print the connectivity drawing of one room, if it were recursed once */
+void printExpandedRoom(Room *room, Room *rooms[127]) {
+  for (int r=0; r < room->size; ++r) {
+    for (int i=0; i < 3; ++i) {
+      for (int c=0; c < room->size; ++c) {
+        char name = room->recursive[r][c];
+        Room *subroom = rooms[(int)name];
+        fputs(subroom->connection_drawing[i], stdout);
+      }
+      putchar('\n');
+    }
+  }
   putchar('\n');
 }
 
@@ -170,7 +440,7 @@ void parseInput(Room *rooms[127], Strings *input, char room_list[128]) {
   Room *room;
   int line_no = 0;
   int room_idx = 0;
-  
+
   while ((room = readRoom(input, &line_no)) != NULL) {
     rooms[(int)room->name] = room;
     room_list[room_idx++] = room->name;
@@ -180,16 +450,16 @@ void parseInput(Room *rooms[127], Strings *input, char room_list[128]) {
 
 
 void verifyMiddleDoors(char room_list[], Room rooms[127]) {
-  
+
   for (const char *name = room_list; *name; ++name) {
     Room *r = &rooms[(int)*name];
     assert(*name == r->name);
 
-    int middle = r->grid_size / 2;
+    int middle = r->size / 2;
 
-    for (int i = 0; i < r->grid_size; ++i) {
+    for (int i = 0; i < r->size; ++i) {
       char expected = i == middle ? '.' : '#';
-      
+
       // check top row
       char cell = r->mundane[0][i];
       if (cell != expected)
@@ -197,10 +467,10 @@ void verifyMiddleDoors(char room_list[], Room rooms[127]) {
                r->name, i, cell);
 
       // check bottom row
-      cell = r->mundane[r->grid_size-1][i];
+      cell = r->mundane[r->size-1][i];
       if (cell != expected)
         printf("room %c mundane[%d][%d] = %c\n",
-               r->name, r->grid_size-1, i, cell);
+               r->name, r->size-1, i, cell);
 
       // check left column
       cell = r->mundane[i][0];
@@ -209,16 +479,16 @@ void verifyMiddleDoors(char room_list[], Room rooms[127]) {
                r->name, i, cell);
 
       // check right column
-      cell = r->mundane[i][r->grid_size-1];
+      cell = r->mundane[i][r->size-1];
       if (cell != expected)
         printf("room %c mundane[%d][%d] = %c\n",
-               r->name, i, r->grid_size-1, cell);
-      
+               r->name, i, r->size-1, cell);
+
     }
   }
   printf("verify done\n");
 }
-               
+
 
 
 void part1(char room_list[], Room *rooms[]) {
@@ -236,9 +506,13 @@ int main(int argc, char **argv) {
   if (argc >= 2) filename = argv[1];
 
   Strings *input = readFileStrings(filename);
+
+  // index from single letter identifiers to rooms
   Room *rooms[127] = {0};
+
+  // a string of all room identifiers, e.g. "Tt92"
   char room_list[128];
-  
+
   parseInput(rooms, input, room_list);
   Strings_destroy(input);
 
@@ -247,21 +521,18 @@ int main(int argc, char **argv) {
     Room *room = rooms[(int) *r];
     printRoom(room);
     putchar('\n');
+    printExpandedRoom(room, rooms);
   }
 
   // verify that with mundame rooms they have an entry only at the middle
   // cell of each wall
   // verifyMiddleDoors(room_list, rooms);
-  
+
   part1(room_list, rooms);
   part2(room_list, rooms);
 
-  for (const char *r = room_list; *r; ++r) {
-    Room *room = rooms[(int) *r];
-    free(room->recursive);
-    free(room->mundane);
-    free(room);
-  }
+  for (const char *r = room_list; *r; ++r)
+    Room_destroy(rooms[(int) *r]);
 
   return 0;
 }
