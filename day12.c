@@ -611,10 +611,32 @@ void CellCostTable_set(CellCostTable *cct,
 }
 
 
+/* If (row,col) is within the bounds of the room, return 1.
+   Otherwise set *exit_wall to the direction of the exit and return 0. */
+int isInBounds(int row, int col, Room *room, int *exit_wall) {
+  if (row < 0) {
+    *exit_wall = NORTH;
+    return 0;
+  } else if (col >= room->size) {
+    *exit_wall = EAST;
+    return 0;
+  } else if (row >= room->size) {
+    *exit_wall = SOUTH;
+    return 0;
+  } else if (col < 0) {
+    *exit_wall = WEST;
+    return 0;
+  } else {
+    return 1;
+  }
+}
+
+
 /* Use Dijkstra's algorithm to find the least expensive route from
    the given entry wall to every other reachable wall.
    Results will be stored in room->traversal_cost. */
-void roomTraversalMinimalCost(Room *room, int level, int entry_wall) {
+void roomTraversalMinimalCost(Room *room, int level, int entry_wall,
+                              Room *rooms[]) {
   // track the lowest cost found to enter each cell from each direction
   // INT64_MAX by default
   CellCostTable cost_table;
@@ -640,11 +662,11 @@ void roomTraversalMinimalCost(Room *room, int level, int entry_wall) {
   CellNodeHeap_add(&node_heap, entry_node);
   CellCostTable_set(&cost_table, entry_node->row, entry_node->col,
                     entry_wall, 0);
-  int nodes_processed = 0;
+  // int nodes_processed = 0;
   
   while (node_heap.size > 0) {
     CellNode *node = CellNodeHeap_pop(&node_heap);
-    nodes_processed++;
+    // nodes_processed++;
 
     int64_t prev_cost = CellCostTable_get(&cost_table, node->row, node->col,
                                           node->dir);
@@ -652,28 +674,31 @@ void roomTraversalMinimalCost(Room *room, int level, int entry_wall) {
       CellCostTable_set(&cost_table, node->row, node->col, node->dir,
                         node->heap_value);
 
+    char subroom_id = room->recursive[node->row][node->col];
+    Room *subroom = rooms[(int)subroom_id];
+
     // if (node->heap_value > 0) {
       // if we've reached an edge, set the traversal cost
     if (node->row == 0) {
-      int64_t step_cost = getTraversalCost(room, level-1, node->dir, NORTH);
+      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, NORTH);
       if (step_cost != -1) {
         setTraversalCost(room, level, entry_wall, NORTH,
                          node->heap_value + step_cost);
       }
     } else if (node->col == room->size-1) {
-      int64_t step_cost = getTraversalCost(room, level-1, node->dir, EAST);
+      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, EAST);
       if (step_cost != -1) {
         setTraversalCost(room, level, entry_wall, EAST,
                          node->heap_value + step_cost);
       }
     } else if (node->row == room->size-1) {
-      int64_t step_cost = getTraversalCost(room, level-1, node->dir, SOUTH);
+      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, SOUTH);
       if (step_cost != -1) {
         setTraversalCost(room, level, entry_wall, SOUTH,
                          node->heap_value + step_cost);
       }
     } else if (node->col == 0) {
-      int64_t step_cost = getTraversalCost(room, level-1, node->dir, WEST);
+      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, WEST);
       if (step_cost != -1) {
         setTraversalCost(room, level, entry_wall, WEST,
                          node->heap_value + step_cost);
@@ -685,20 +710,34 @@ void roomTraversalMinimalCost(Room *room, int level, int entry_wall) {
 
     // see where we can reach from here
     for (int dir=0; dir < 4; ++dir) {
-      int64_t step_cost = getTraversalCost(room, level-1, node->dir, dir);
+      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, dir);
       if (step_cost != -1) {
+        int64_t cost = node->heap_value + step_cost;
         int next_row, next_col;
         move_rc(&next_row, &next_col, node->row, node->col, dir, 1);
-        next = createCellNode(next_row, next_col, dirReverse(dir),
-                              node->heap_value + step_cost);
-        CellNodeHeap_add(&node_heap, next);
+
+        int exit_wall;
+        if (!isInBounds(next_row, next_col, room, &exit_wall)) {
+          // we've found a way through this room
+          // save the aggregate traversal cost from entry_wall to exit_wall
+          setTraversalCost(room, level, entry_wall, exit_wall, cost);
+
+          /*
+          printf("cost to traverse %c.%d door %d to door %d: %ld\n",
+                 room->name, level, entry_wall, exit_wall, (long)cost);
+          */
+          
+        } else {
+          next = createCellNode(next_row, next_col, dirReverse(dir), cost);
+          CellNodeHeap_add(&node_heap, next);
+        }
       }
     }
 
     free(node);
   }
 
-  printf("%d nodes processed\n", nodes_processed);
+  // printf("%d nodes processed\n", nodes_processed);
   CellNodeHeap_destroy(&node_heap, 1);
   CellCostTable_destroy(&cost_table);
 }
@@ -709,7 +748,7 @@ void computeRecursiveTraversalCost(char room_list[], Room *rooms[], int level) {
   for (const char *id = room_list; *id; ++id) {
     Room *room = rooms[(int)*id];
     for (int entry_wall = 0; entry_wall < 4; ++entry_wall) {
-      roomTraversalMinimalCost(room, level, entry_wall);
+      roomTraversalMinimalCost(room, level, entry_wall, rooms);
     }
 
   }
@@ -741,7 +780,7 @@ int main(int argc, char **argv) {
   parseInput(rooms, input, room_list);
   Strings_destroy(input);
 
-
+  /*
   printf("Rooms: %s\n", room_list);
   for (const char *r = room_list; *r; ++r) {
     Room *room = rooms[(int) *r];
@@ -758,7 +797,7 @@ int main(int argc, char **argv) {
     // in the middle of each wall
     // checkRoomEntrances(room, 1, rooms);
   }
-
+  */
 
   Room *room_T = rooms[(int)'T'];
   printf("level 0, room T traversal cost: %" PRIi64 "\n",
@@ -768,10 +807,9 @@ int main(int argc, char **argv) {
     computeRecursiveTraversalCost(room_list, rooms, level);
     printf("level %d, room T traversal cost: %" PRIi64 "\n",
            level, getTraversalCost(room_T, level, 3, 1));
-  }
 
-  part1(room_list, rooms);
-  part2(room_list, rooms);
+    // soln: 999931864271214  (but my code is 1 too high??)
+  }
 
   for (const char *r = room_list; *r; ++r)
     Room_destroy(rooms[(int) *r]);
