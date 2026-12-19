@@ -82,11 +82,15 @@ ranges.c: vector.c.m4
 	m4 -DNAME=Ranges -DTYPE="Range" < vector.c.m4 > ranges.c
 
 
-day12: day12.c common.o day12_traverse_queue_templategen.c
+day12: day12.c common.o day12_traverse_queue_templategen.c \
+	day12_cell_node_heap_templategen.c
 	$(CC) -o $@ day12.c common.o
 
 day12_traverse_queue_templategen.c: queue.c.m4
 	m4 -DNAME=TraverseQueue -DTYPE="TraverseNode" < $< > $@
+
+day12_cell_node_heap_templategen.c: heap.c.m4
+	m4 -DNAME=CellNodeHeap -DTYPE="CellNode" < $< > $@
 
 clean:
 	rm -rf *.o *~ $(EXECS) *.dSYM ranges.[ch] common_vectors.[ch]

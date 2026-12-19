@@ -170,7 +170,7 @@ int NAME()_is_valid(NAME *h) {
     }
 
     if (item->heap_idx != i) {
-      fprintf(stderr, "heap[%d]->heap_idx is %d\n", i, item->heap_idx);
+      fprintf(stderr, "heap[%d]->heap_idx is %d\n", i, (int)item->heap_idx);
       return 0;
     }
 
@@ -183,7 +183,8 @@ int NAME()_is_valid(NAME *h) {
     
     if (item->heap_value < parent->heap_value) {
       fprintf(stderr, "head[%d]->heap_value = %d, heap[%d]->heap_value = %d\n",
-              i, item->heap_value, parent_idx, parent->heap_value);
+              i, (int)item->heap_value,
+              parent_idx, (int)parent->heap_value);
       return 0;
     }
   }
