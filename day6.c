@@ -63,7 +63,7 @@ void parseLine(Line *line, const char *str) {
 
   str += consumed;
   if (*str == '-') ++str;
-  
+
   line->nb_count = 0;
   while (*str && 1 == sscanf(str, "%d%n",
                               &line->nb[line->nb_count], &consumed)) {
@@ -108,10 +108,10 @@ void findMaxId(Strings *input) {
 /* Parse the input into an array of nodes */
 void readNodes(Strings *input, Node nodes[2027]) {
   memset(nodes, 0, sizeof(Node) * 2027);
-  
+
   for (int i=0; i <= MAX_ID; ++i)
     nodes[i].id = i;
-      
+
   int n = Strings_size(input);
   Line line;
   for (int i=0; i < n; ++i) {
@@ -228,27 +228,29 @@ void gridAssign(Node nodes[], Node grid[], int width,
 }
 
 
-void part1(Strings *input) {
-  Node nodes[MAX_ID+1];
+void part1(Strings *input, Node nodes[]) {
+  // Node nodes[MAX_ID+1];
   readNodes(input, nodes);
 
   int top_left = firstCorner(nodes);
-  printf("top left: ");
-  printNode(nodes + top_left);
+  /* printf("top left: ");
+     printNode(nodes + top_left); */
 
   int height, width;
   gridSize(nodes, top_left, &width, &height);
-  printf("size %d x %d\n", height, width);
+  // printf("size %d x %d\n", height, width);
 
+  /*
   int node_count = 0;
   for (int i=0; i <= MAX_ID; ++i)
     if (nodes[i].nb_count > 0)
       ++node_count;
-  printf("%d nodes\n", node_count);
+  */
+  // printf("%d nodes\n", node_count);
 
   // array of nodes
   Node *grid = (Node*) malloc(sizeof(Node) * height * width);
-  
+
   // fill first row
 
   // start with the top_left and one of its neighbors, which we'll
@@ -256,8 +258,8 @@ void part1(Strings *input) {
   gridAssign(nodes, grid, width, top_left, 0, 0);
   int node_01 = nodes[top_left].nb[0];
   gridAssign(nodes, grid, width, node_01, 0, 1);
-  printf("node01 ");
-  printNode(&grid[1]);
+  /* printf("node01 ");
+     printNode(&grid[1]); */
 
   for (int col=2; col < width; ++col) {
     int node_id = nextPerimeterNode(nodes, grid[col-1].id, grid[col-2].id);
@@ -278,7 +280,7 @@ void part1(Strings *input) {
       int north = grid[(row-1)*width + col].id;
       int west = grid[row*width + (col-1)].id;
       int north_west = grid[(row-1)*width + (col-1)].id;
-      
+
       // look for a node that is shared by the nodes to my left and above
       node_id = commonNode(nodes, west, north, north_west);
       if (node_id == -1) break;
@@ -290,124 +292,106 @@ void part1(Strings *input) {
   // width is odd, center is floor(width/2)
   int center_row = height/2, center_col = width/2;
   int node_id = grid[center_row * width + center_col].id;
-  printf("\ngrid[%d,%d] = %d\n", center_row, center_col, node_id);
-  printNode(nodes + node_id);
+  // printf("\ngrid[%d,%d] = %d\n", center_row, center_col, node_id);
+  // printNode(nodes + node_id);
+  printf("%d\n", node_id);
 
+  /*
   printNode(nodes + 1);
   printNode(nodes + 2);
   printNode(nodes + 3);
   printNode(nodes + 2026);
-
-  /*
-    The light with ID 1 goes at coordinates 47,30.
-    The light with ID 2 goes at coordinates 29,59.  (up 18, right 29)
-    The light with ID 3 goes at coordinates 56,35.  (down 9, right 5)
-
-    node 1 (row=27, col=36)
-    node 2 (row=9, col=7)  (up 18, left 29)
-    node 3 (row=36, col=31)  (down 9, left 5)
-    node 2026 (row=11, col=19)  (up 16, left 17)
-
-    dr = 1
-    dc = -1
-
-    31,47
-
-    another input:
-    node 1 (row=27, col=4): 1624 1291 95 1584
-    node 2 (row=9, col=33): 599 703 88 1008  (up 18, right 29)
-    node 3 (row=36, col=9): 383 1565 627 788  (down 9, right 5)
-    node 2026 (row=19, col=14): 1506 1512 277 1148
   */
 
-  int my_dr = nodes[2].row - nodes[1].row;
-  int my_dc = nodes[2].col - nodes[1].col;
-  printf("my_dr=%d, my_dc=%d\n", my_dr, my_dc);
-
-  // as the official coordinate change, this is how my coordinates
-  // should change. 
-  Direction vert, horiz;
-  if (abs(my_dr) == 18) {
-    // my up and down are aligned with the official up & down, but they
-    // might be inverted
-    assert(abs(my_dc) == 29);
-    vert.dc = 0;
-    horiz.dr = 0;
-    
-    if (my_dr == -18) {
-      vert.dr = 1;
-    } else {
-      vert.dr = -1;
-    }
-
-    if (my_dc == 29) {
-      horiz.dc = 1;
-    } else {
-      horiz.dc = -1;
-    }
-  } else {
-    // I'm rotated, so left-right is up-down and vice-versa
-    assert(abs(my_dr) == 29 && abs(my_dc) == 18);
-    vert.dr = 0;
-    horiz.dc = 0;
-
-    if (my_dr == -29) {
-      horiz.dr = -1;
-    } else {
-      horiz.dr = 1;
-    }
-
-    if (my_dc == -18) {
-      vert.dc = 1;
-    } else {
-      vert.dc = -1;
-    }
-  }
-
-  printf("vert=(%d, %d)  horiz=(%d, %d)\n",
-         vert.dr, vert.dc, horiz.dr, horiz.dc);
-
-  Point node2 = {nodes[1].row, nodes[1].col};
-  node2.r += -18 * vert.dr + 29 * horiz.dr;
-  node2.c += -18 * vert.dc + 29 * horiz.dc;
-  printf("node2 at %d,%d ", node2.r, node2.c);
-  int offset = node2.r * width + node2.c;
-  if (offset < 0 || offset >= MAX_ID) {
-    printf("  <out of range>\n");
-  } else {
-    printNode(&grid[offset]);
-  }
-
-  Point node3 = {nodes[1].row, nodes[1].col};
-  node3.r += 9 * vert.dr + 5 * horiz.dr;
-  node3.c += 9 * vert.dc + 5 * horiz.dc;
-  printf("node3 at %d,%d ", node3.r, node3.c);
-  printNode(&grid[node3.r * width + node3.c]);
-
-  printNode(&nodes[2026]);
-  printf("from node1 to node2026 is %d%+d, %d%+d\n",
-         nodes[1].row, nodes[2026].row - nodes[1].row,
-         nodes[1].col, nodes[2026].col - nodes[1].col);
-
-  int goal_dr = nodes[2026].row - nodes[1].row;
-  int goal_dc = nodes[2026].col - nodes[1].col;
-  printf("in my reference row%+d col%+d\n", goal_dr, goal_dc);
-  int inverse_dr = vert.dr
-    ? (goal_dr / vert.dr)
-    : (goal_dr / horiz.dr);
-  int inverse_dc = vert.dc
-    ? (goal_dc / vert.dc)
-    : (goal_dc / horiz.dc);
-  printf("inverse %d, %d -> %d, %d\n",
-         inverse_dr, inverse_dc,
-         47 + inverse_dr, 30 + inverse_dc);
-  
   free(grid);
 }
 
 
-void part2(Strings *input) {
+void part2(Node nodes[]) {
+  /*
+    Use some linear algebra to figure out the right translation,
+    rotation, and inversion.
+    
+    goal:
+    The light with ID 1 goes at coordinates 47,30.  w1, z1
+    The light with ID 2 goes at coordinates 29,59.  w2, z2
+    The light with ID 3 goes at coordinates 56,35.  w3, z3
 
+    given:
+    node 1 (row=4, col=13)  x1, y1
+    node 2 (row=33, col=31) x2, y2
+    node 3 (row=9, col=4)   x3, y3
+
+    find {a,b,c}{1,2} such that, for each node
+    a1 * x_k + b1 * y_k + c1 = w_k
+    a2 * x_k + b2 * y_k + c2 = z_k
+
+
+      a1 b1 c1 a2 b2 c2
+      -- -- -- -- -- --
+    [ x1 y1  1  0  0  0 w1 ]
+    [  0  0  0 x1 y1  1 z1 ]
+    [ x2 y2  1  0  0  0 w2 ]
+    [  0  0  0 x2 y2  1 z2 ]
+    [ x3 y3  1  0  0  0 w2 ]
+    [  0  0  0 x3 y3  1 z2 ]
+  */
+
+  Matrix m;
+  Matrix_init(&m, 6, 7);
+
+  Node *n1 = nodes + 1;
+  // printNode(n1);
+  Matrix_seti(&m, 0, 0, n1->row);
+  Matrix_seti(&m, 0, 1, n1->col);
+  Matrix_seti(&m, 0, 2, 1);
+  Matrix_seti(&m, 1, 3, n1->row);
+  Matrix_seti(&m, 1, 4, n1->col);
+  Matrix_seti(&m, 1, 5, 1);
+
+  Node *n2 = nodes + 2;
+  // printNode(n2);
+  Matrix_seti(&m, 2, 0, n2->row);
+  Matrix_seti(&m, 2, 1, n2->col);
+  Matrix_seti(&m, 2, 2, 1);
+  Matrix_seti(&m, 3, 3, n2->row);
+  Matrix_seti(&m, 3, 4, n2->col);
+  Matrix_seti(&m, 3, 5, 1);
+
+  Node *n3 = nodes + 3;
+  // printNode(n3);
+  Matrix_seti(&m, 4, 0, n3->row);
+  Matrix_seti(&m, 4, 1, n3->col);
+  Matrix_seti(&m, 4, 2, 1);
+  Matrix_seti(&m, 5, 3, n3->row);
+  Matrix_seti(&m, 5, 4, n3->col);
+  Matrix_seti(&m, 5, 5, 1);
+
+  Matrix_seti(&m, 0, 6, 47);
+  Matrix_seti(&m, 1, 6, 30);
+  Matrix_seti(&m, 2, 6, 29);
+  Matrix_seti(&m, 3, 6, 59);
+  Matrix_seti(&m, 4, 6, 56);
+  Matrix_seti(&m, 5, 6, 35);
+  // Matrix_print(&m);
+
+  Matrix_row_reduce(&m);
+  // Matrix_print(&m);
+
+  int a1 = Matrix_get(&m, 0, 6).numer;
+  int b1 = Matrix_get(&m, 1, 6).numer;
+  int c1 = Matrix_get(&m, 2, 6).numer;
+  int a2 = Matrix_get(&m, 3, 6).numer;
+  int b2 = Matrix_get(&m, 4, 6).numer;
+  int c2 = Matrix_get(&m, 5, 6).numer;
+
+  Node *n2026 = nodes + 2026;
+  
+  printf("%d,%d\n",
+         a1 * n2026->row + b1 * n2026->col + c1,
+         a2 * n2026->row + b2 * n2026->col + c2);
+
+  Matrix_destroy(&m);
 }
 
 
@@ -416,14 +400,12 @@ int main(int argc, char **argv) {
   if (argc >= 2) filename = argv[1];
 
   Strings *input = readFileStrings(filename);
-  // int height, width;
-  // char **grid = Strings_toCharGrid(input, &height, &width);
+  Node nodes[MAX_ID+1];
   
-  part1(input);
-  part2(input);
-  
+  part1(input, nodes);
+  part2(nodes);
+
   Strings_destroy(input);
-  // free(grid);
 
   return 0;
 }
