@@ -154,6 +154,9 @@ void initOtherEndTable() {
 }
 
 
+/* Interestingly, otherEnd shows up as a hot spot in the profiler,
+   but when I change to this version it disappears and movep becomes
+   a hotspot, without the code getting any faster. */
 int otherEnd2(char trace, int incoming_dir) {
   int index = ((int) trace) * 4 + incoming_dir;
   return OTHER_END_TABLE[index];
@@ -462,14 +465,16 @@ int main(int argc, char **argv) {
   setAllActions();
   initOtherEndTable();
   
-  double time0 = getSeconds();
+  // double time0 = getSeconds();
   part1(height, width, grid);
-  double time1 = getSeconds();
+  // double time1 = getSeconds();
   part2(height, width, grid);
-  double time2 = getSeconds();
+  // double time2 = getSeconds();
 
+  /*
   printf("part1 %.2f ms\n", 1000*(time1 - time0));
   printf("part2 %.2f ms\n", 1000*(time2 - time1));
+  */
   
   free(grid);
 
