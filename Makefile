@@ -9,6 +9,7 @@ ifeq "$(shell uname)" "Darwin"
   CC += -O2
 else
   CC = gcc -std=gnu2x -g -Wall
+  CC += -O2
 endif
 
 

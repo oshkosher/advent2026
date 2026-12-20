@@ -1075,18 +1075,21 @@ void move_rc(int *new_r, int *new_c, int r, int c, int direction, int distance) 
 
 // Modifies a point (p) to move it in the given direction and distance.
 void movep(Point *p, int direction, int distance) {
-
+  /*
   const Direction *d = DIRECTION_VECTOR + direction;
   p->r += distance * d->dr;
   p->c += distance * d->dc;
-  /*
+  */
+
+  // this version is easier to read, and is faster on some systems,
+  // probably because it only modifies one part.
   switch (direction) {
   case NORTH: p->r -= distance; break;
-  case EAST: p->c += distance; break;
+  case EAST:  p->c += distance; break;
   case SOUTH: p->r += distance; break;
-  case WEST: p->c -= distance; break;
+  case WEST:  p->c -= distance; break;
   }
-  */
+
 }
 
 
