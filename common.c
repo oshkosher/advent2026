@@ -129,6 +129,10 @@ double getSeconds() {
   return mach_absolute_time() * rate;
 }
 
+int64_t getNanos() {
+  return clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+}
+
 #else
 
 /* cygwin overhead: 57ns, resolution: 377ns
