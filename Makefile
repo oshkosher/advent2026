@@ -5,7 +5,8 @@ EXECS =  day1 day2 day3 day4 day5 day6 day7 day8 day9 day10 day11 day12
 ifeq "$(shell uname)" "Darwin"
   # MacOS
   CC = clang -g -Wall
-  CC += -fsanitize=address -fno-omit-frame-pointer
+  # CC += -fsanitize=address -fno-omit-frame-pointer
+  CC += -O2
 else
   CC = gcc -std=gnu2x -g -Wall
 endif

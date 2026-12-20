@@ -4,6 +4,14 @@
   Inferring cell values based on adjacent cells, and tracing loops in grid.
 
   Ed Karrels, ed.karrels@gmail.com, December 2026
+
+7917584989
+2056 empty cells
+8683480323
+part1 2.54 ms
+part2 515.32 ms
+
+switch from nextEmpty to a empty list: 75ms
 */
 
 #include "common.h"
@@ -119,6 +127,36 @@ int otherEnd(char trace, int incoming_dir) {
     exit(1);
     return NORTH;
   }
+}
+
+/* Table for doing quick otherEnd lookups.
+   '|' is the largest, with a value of 124. */
+int OTHER_END_TABLE[128 * 4];
+
+void setOtherEndTableEntry(char trace) {
+  for (int incoming_dir=0; incoming_dir < 4; ++incoming_dir) {
+    int outgoing_dir = otherEnd(trace, incoming_dir);
+    int index = ((int) trace) * 4 + incoming_dir;
+    OTHER_END_TABLE[index] = outgoing_dir;
+  }
+}
+
+void initOtherEndTable() {
+  for (int i=0; i < 128*4; ++i)
+    OTHER_END_TABLE[i] = -1;
+  
+  setOtherEndTableEntry('|');
+  setOtherEndTableEntry('-');
+  setOtherEndTableEntry('7');
+  setOtherEndTableEntry('J');
+  setOtherEndTableEntry('L');
+  setOtherEndTableEntry('F');
+}
+
+
+int otherEnd2(char trace, int incoming_dir) {
+  int index = ((int) trace) * 4 + incoming_dir;
+  return OTHER_END_TABLE[index];
 }
 
 
@@ -282,6 +320,8 @@ typedef struct {
   int height, width;
   char **grid;
   int n_obstructions;
+  int n_empty;
+  Point *empty_cells;
 } RecursionData;
 
 
@@ -338,11 +378,11 @@ int isLoop(RecursionData *data, int start_r, int start_c,
 
 
 
-int solveRecurse(RecursionData *data) {
-  Point p;
-
-  // no more empty cells, we're done
-  if (!nextEmpty(&p, data)) return 1;
+int solveRecurse(RecursionData *data, int empty_index) {
+  // all filled up
+  if (empty_index >= data->n_empty) return 1;
+  
+  Point p = data->empty_cells[empty_index];
   
   int dirs[4];
   for (int d=0; d < 4; ++d)
@@ -362,7 +402,7 @@ int solveRecurse(RecursionData *data) {
         continue;
       }
     }
-    if (solveRecurse(data)) return 1;
+    if (solveRecurse(data, empty_index+1)) return 1;
   }
   data->grid[p.r][p.c] = '.';
   return 0;
@@ -372,10 +412,26 @@ int solveRecurse(RecursionData *data) {
 void part2(int height, int width, char **grid) {
   RecursionData recurse = {height, width, grid};
   recurse.n_obstructions = 0;
+  recurse.n_empty = 0;
   for (int r=0; r < height; ++r)
     for (int c=0; c < width; ++c)
       if (grid[r][c] == '#')
         recurse.n_obstructions++;
+      else if (grid[r][c] == '.')
+        recurse.n_empty++;
+
+  recurse.empty_cells = (Point*) malloc(sizeof(Point) * recurse.n_empty);
+  int ei = 0;  // empty index
+  for (int r=0; r < height; ++r) {
+    for (int c=0; c < width; ++c) {
+      if (grid[r][c] == '.') {
+        Point *p = recurse.empty_cells + (ei++);
+        p->r = r;
+        p->c = c;
+      }
+    }
+  }
+  assert(ei == recurse.n_empty);
 
   /*
   printf("starting point:\n");
@@ -383,11 +439,10 @@ void part2(int height, int width, char **grid) {
   printf("\n");
   */
 
-  if (solveRecurse(&recurse)) {
-    // printf("solved\n");
-  } else {
-    // printf("unsolved\n");
-  }
+  solveRecurse(&recurse, 0);
+
+  free(recurse.empty_cells);
+  
   // printTraces(grid);
   // printf("\n");
   
@@ -405,8 +460,16 @@ int main(int argc, char **argv) {
   char **grid = Strings_toCharGrid(input, &height, &width);
 
   setAllActions();
+  initOtherEndTable();
+  
+  double time0 = getSeconds();
   part1(height, width, grid);
+  double time1 = getSeconds();
   part2(height, width, grid);
+  double time2 = getSeconds();
+
+  printf("part1 %.2f ms\n", 1000*(time1 - time0));
+  printf("part2 %.2f ms\n", 1000*(time2 - time1));
   
   free(grid);
 
