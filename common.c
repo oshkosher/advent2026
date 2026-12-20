@@ -6,8 +6,7 @@
 #include <stdio.h>
 #include <time.h>
 
-// #include "int_vectors.c"
-#include "common_vectors.c"
+#include "common_vectors_templategen.c"
 
 #define STRINGS_INITIAL_CAPACITY 10
 
@@ -1301,7 +1300,6 @@ void Matrix_init(Matrix *m, int height, int width) {
   m->width = width;
   int64_t count = height * width;
   m->data = (Fraction*) malloc(sizeof(Fraction) * count);
-  Fraction zero = {0, 1};
   for (int64_t i=0; i < count; ++i)
     Fraction_set(m->data + i, 0, 1);
 }
@@ -1366,7 +1364,6 @@ void Matrix_add_scaled_row(Matrix *m, int dest_row, int addend_row,
   dest_end = dest + m->width;
   add = Matrix_ptr(m, addend_row, 0);
   for (; dest < dest_end; ++dest, ++add) {
-    Fraction tmp;
     Fraction_mult(&tmp, add, factor);
     Fraction_add(dest, dest, &tmp);
   }
@@ -1513,9 +1510,9 @@ void testMatrix() {
   Matrix m;
   Matrix_init(&m, 3, 6);
   int rows[3][6] = {
-    0, 3, -6, 6, 4, -5,
-    3, -7, 8, -5, 8, 9,
-    3, -9, 12, -9, 6, 15
+    {0, 3, -6, 6, 4, -5},
+    {3, -7, 8, -5, 8, 9},
+    {3, -9, 12, -9, 6, 15}
   };
 
   for (int r=0; r < 3; ++r)
@@ -1579,7 +1576,7 @@ void StringMap_destroy(StringMap *map) {
 }
 
 // find a home for this key. 
-static StringMapEntry* StringMap_find_entry(StringMap *map, const char *key) {
+StringMapEntry* StringMap_find_entry(StringMap *map, const char *key) {
   return 0;
 }
   

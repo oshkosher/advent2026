@@ -49,7 +49,7 @@ int64_t printingCost(int height, int width, char **grid) {
   int64_t cost = 0;
   for (int r=0; r < height; ++r) {
     for (int c=0; c < width; ++c) {
-      cost += TRACE_PRICES[grid[r][c]] * (1 + r + 1000*c);
+      cost += TRACE_PRICES[(int)grid[r][c]] * (1 + r + 1000*c);
     }
   }
   return cost;
@@ -72,7 +72,7 @@ const char *PIPES[256] = {
 void printTraces(char **grid) {
   for (char *row = *grid; row; row = *(++grid)) {
     for (char *p = row; *p; ++p)
-      fputs(PIPES[*p], stdout);
+      fputs(PIPES[(int)*p], stdout);
     putchar('\n');
   }
 }
@@ -339,7 +339,7 @@ int isLoop(RecursionData *data, int start_r, int start_c,
 
 
 int solveRecurse(RecursionData *data) {
-  Point p, adj;
+  Point p;
 
   // no more empty cells, we're done
   if (!nextEmpty(&p, data)) return 1;

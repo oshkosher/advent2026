@@ -1,7 +1,7 @@
 /*
   Advent of Code 2026, Day 7: Lava Flows
 
-  Recursive definition of position
+  Recursive definition of position, converted to big linear algebra problem.
 
   Ed Karrels, ed.karrels@gmail.com, December 2026
 */
@@ -25,7 +25,7 @@ int findDefinition(const char *key, Strings *input) {
 
 Point computePosition(const char *key, Strings *input) {
   Point result;
-  printf("computePosition %s...\n", key);
+  // printf("computePosition %s...\n", key);
   int def_idx = findDefinition(key, input);
   if (def_idx == -1) {
     printf("Failed to find definition for %s\n", key);
@@ -44,7 +44,7 @@ Point computePosition(const char *key, Strings *input) {
       printf("Failed to parse direct %s\n", def);
       exit(1);
     }
-    printf("  direct %d,%d\n", result.r, result.c);
+    //printf("  direct %d,%d\n", result.r, result.c);
   }
 
   else if (!strncmp(pos, "between ", 8)) {
@@ -55,13 +55,13 @@ Point computePosition(const char *key, Strings *input) {
       exit(1);
     }
 
-    printf("  btwn %s and %s\n", ident1, ident2);
+    // printf("  btwn %s and %s\n", ident1, ident2);
 
     Point p1 = computePosition(ident1, input);
     Point p2 = computePosition(ident2, input);
     result.r = (p1.r + p2.r) / 2;
     result.c = (p1.c + p2.c) / 2;
-    printf("  btwn result: %d, %d\n", result.r, result.c);
+    // printf("  btwn result: %d, %d\n", result.r, result.c);
   }
 
   else {
@@ -72,12 +72,12 @@ Point computePosition(const char *key, Strings *input) {
       exit(1);
     }
 
-    printf("  from %s %+d, %+d\n", ident, dr, dc);
+    // printf("  from %s %+d, %+d\n", ident, dr, dc);
     
     Point from = computePosition(ident, input);
     result.r = from.r + dr;
     result.c = from.c + dc;
-    printf("  rel %d, %d\n", result.r, result.c);
+    // printf("  rel %d, %d\n", result.r, result.c);
   }
 
   return result;
@@ -86,13 +86,13 @@ Point computePosition(const char *key, Strings *input) {
 
 void part1(Strings *input) {
   Point pos = computePosition("SHOVEL", input);
-
   printf("shovel at %d,%d\n", pos.r, pos.c);
 }
 
 
 void part2(Strings *input) {
-
+  // Point pos = computePosition("X", input);
+  // printf("X at %d,%d\n", pos.r, pos.c);
 }
 
 
@@ -101,14 +101,11 @@ int main(int argc, char **argv) {
   if (argc >= 2) filename = argv[1];
 
   Strings *input = readFileStrings(filename);
-  // int height, width;
-  // char **grid = Strings_toCharGrid(input, &height, &width);
   
-  part1(input);
+  // part1(input);
   part2(input);
   
   Strings_destroy(input);
-  // free(grid);
 
   return 0;
 }

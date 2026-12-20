@@ -1,6 +1,8 @@
 /*
   Advent of Code 2026, Day 11: Sprawling Warehouse
 
+  Running math and code backwards to achieve desired result.
+
   Ed Karrels, ed.karrels@gmail.com, December 2026
 */
 
@@ -23,23 +25,12 @@ typedef struct {
 } Range;
 
 
-typedef struct {
-  int size, capacity;
-  Range *data;
-} Ranges;
-
-
-void Ranges_init(Ranges *rv) {
-  rv->size = 0;
-  rv->capacity = 100;
-  rv->data = (Range*) malloc(sizeof(Range) * rv->capacity);
-  assert(rv->data);
-}
-
-
-void Ranges_destroy(Ranges *rv) {
-  free(rv->data);
-}
+/*
+  m4 -DNAME=Ranges -DTYPE="Range" < vector.h.m4 > ranges.h
+  m4 -DNAME=Ranges -DTYPE="Range" < vector.c.m4 > ranges.c
+*/
+#include "day11_ranges_templategen.h"
+#include "day11_ranges_templategen.c"
 
 
 void Ranges_print(Ranges *rv) {
@@ -49,15 +40,6 @@ void Ranges_print(Ranges *rv) {
     printf(" %" PRIi64 ":%" PRIi64, r->start, r->start + r->length - 1);
   }
   putchar('\n');
-}
-
-void Ranges_add(Ranges *rv, const Range *r) {
-  if (rv->size == rv->capacity) {
-    rv->capacity *= 2;
-    rv->data = (Range*) realloc(rv->data, sizeof(Range) * rv->capacity);
-    assert(rv->data);
-  }
-  rv->data[rv->size++] = *r;
 }
 
 
@@ -349,7 +331,7 @@ void addExcludedRange(Ranges *dest, Instruction *instr, const Range *r) {
 
     // none of the range meets the condition, so include all of it
     if (r->start >= instr->cond_value) {
-      Ranges_add(dest, r);
+      Ranges_addp(dest, r);
       return;
     }
 
@@ -361,7 +343,7 @@ void addExcludedRange(Ranges *dest, Instruction *instr, const Range *r) {
       instr->cond_value,
       r->start + r->length - instr->cond_value
     };
-    Ranges_add(dest, &part);
+    Ranges_addp(dest, &part);
   }
 
   else {
@@ -373,7 +355,7 @@ void addExcludedRange(Ranges *dest, Instruction *instr, const Range *r) {
 
     // none of the range meets the condition, so include all of it
     if (r->start + r->length - 1 <= instr->cond_value) {
-      Ranges_add(dest, r);
+      Ranges_addp(dest, r);
       return;
     }
 
@@ -385,7 +367,7 @@ void addExcludedRange(Ranges *dest, Instruction *instr, const Range *r) {
       r->start, 
       instr->cond_value - r->start + 1
     };
-    Ranges_add(dest, &part);
+    Ranges_addp(dest, &part);
   }
 }
 
@@ -395,7 +377,7 @@ void addIncludedRange(Ranges *dest, Instruction *instr, const Range *r) {
   if (instr->cond == '<') {
     // the entire range meets the condition, so include all of it
     if (r->start + r->length - 1 < instr->cond_value) {
-      Ranges_add(dest, r);
+      Ranges_addp(dest, r);
       return;
     }
     
@@ -411,7 +393,7 @@ void addIncludedRange(Ranges *dest, Instruction *instr, const Range *r) {
       r->start,
       instr->cond_value - r->start
     };
-    Ranges_add(dest, &part);
+    Ranges_addp(dest, &part);
   }
 
   else {
@@ -419,7 +401,7 @@ void addIncludedRange(Ranges *dest, Instruction *instr, const Range *r) {
     
     // the entire range meets the condition, so include all of it
     if (r->start > instr->cond_value) {
-      Ranges_add(dest, r);
+      Ranges_addp(dest, r);
       return;
     }
 
@@ -435,7 +417,7 @@ void addIncludedRange(Ranges *dest, Instruction *instr, const Range *r) {
       instr->cond_value + 1,
       r->start + r->length - instr->cond_value - 1
     };
-    Ranges_add(dest, &part);
+    Ranges_addp(dest, &part);
   }
 }
 
@@ -496,12 +478,12 @@ int testRanges(Ranges *range_list, Instruction *instrs, int n_instrs,
 
 void part2_v2(Strings *input) {
   Ranges range_list1, range_list2;
-  Ranges_init(&range_list1);
-  Ranges_init(&range_list2);
+  Ranges_init(&range_list1, 1000);
+  Ranges_init(&range_list2, 1000);
   Ranges *range_list = &range_list1, *next_range_list = &range_list2;
 
   Range range = {GOAL_VALUE, 1};
-  Ranges_add(range_list, &range);
+  Ranges_addp(range_list, &range);
 
   // parse all the instructions
   int n_instrs = input->size;

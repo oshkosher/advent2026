@@ -52,7 +52,7 @@ int tryPatternLen(int len, char buf[], const char *str) {
     if (++bi == len) bi = 0;
   }
 
-  printf("%s: %s (%d)\n", str, buf, len);
+  // printf("%s: %s (%d)\n", str, buf, len);
     
   return 1;
 }

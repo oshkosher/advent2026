@@ -30,8 +30,13 @@
 
 
 typedef struct {
+  // single character name of each room
   char name;
+
+  // length of each side of the grids
   int size;
+
+  // text grids
   char **recursive, **mundane;
 
   // cost to enter mundane version via (entry) and exit via (exit)
@@ -47,12 +52,15 @@ typedef struct {
 } Room;
 
 
+/* used in the simple BFS traversal of the 'mundane' rooms in
+   traverseMundaneRoomBFS(). */
 typedef struct {
   int row, col;
-  int64_t distance;
+  int distance;
 } TraverseNode;
 
 
+/* Represents nodes in the Dijkstra algorithm in roomTraversalMinimalCost(). */
 typedef struct {
   int64_t heap_value, heap_idx;
   int row, col;
@@ -61,6 +69,9 @@ typedef struct {
 } CellNode;
 
 
+/* This is used in the Dijkstra algorithm in roomTraversalMinimalCost() to
+   track the minimum cost to each reachable cell. See the CellCostTable_xxx
+   functions below. */
 typedef struct {
   int64_t *table;
   int room_size;
@@ -151,9 +162,9 @@ typedef struct {
 
   all the rest on that wall (NRTWbcfmsv) have no connectivity from
   the north wall, so the only way in is via the q at the center.
-  I suspect all rooms at all levels are the same--the only connected
-  cell of each wall is the center cell.
- */
+  Turns out all rooms at all levels are the same--the only connected
+  cell of each wall is the center cell. (verified in checkRoomEntrances())
+*/
 
 
 const char *CELL_CONNECTION_DRAWINGS[14 * 3] = {
@@ -219,10 +230,6 @@ void setTraversalCost(Room *room, int level,
                       int entry_wall, int exit_wall,
                       int64_t distance) {
   if (exit_wall <= entry_wall) return;
-  /*
-  printf("room %c %d -> %d = %d\n", room->name, entry_wall, exit_wall,
-         distance);
-  */
   room->traversal_cost[level][entry_wall * 4 + exit_wall] = distance;
   room->traversal_cost[level][exit_wall * 4 + entry_wall] = distance;
 }
@@ -296,17 +303,23 @@ int isConnectedToAnyDoor(Room *room, int level, int wall) {
 
 
 void computeTraversalCosts(Room *room) {
-  /*
-  for (int i=0; i < 16; ++i)
-    room->traversal_cost[0][i] = -1;
-  */
-
   traverseMundaneRoomBFS(room, NORTH, 0,            room->size/2);
   traverseMundaneRoomBFS(room, EAST,  room->size/2, room->size-1);
   traverseMundaneRoomBFS(room, SOUTH, room->size-1, room->size/2);
   traverseMundaneRoomBFS(room, WEST,  room->size/2, 0);
 
-  // set room->connection_drawing
+  /* set room->connection_drawing
+
+              north
+              / | \
+             d  e  a
+            /   |   \
+        west----+-f--east
+            \   |   /
+             c  |  b
+              \ | /
+              south
+  */
   int a = areConnected(room, 0, 0, 1);
   int b = areConnected(room, 0, 1, 2);
   int c = areConnected(room, 0, 2, 3);
@@ -379,6 +392,8 @@ void computeTraversalCosts(Room *room) {
 }
 
 
+/* Read a room object from the input file. Returns NULL if there are no
+   more rooms to read. */
 Room* readRoom(Strings *input, int *line_no) {
   // skip blank lines
   while (*line_no < input->size && 0 == Strings_get_len(input, *line_no))
@@ -387,7 +402,7 @@ Room* readRoom(Strings *input, int *line_no) {
   if (*line_no >= input->size) return 0;
 
   Room *room = (Room*) calloc(sizeof(Room), 1);
-  for (int i=0; i < 9; ++i)
+  for (int i=0; i < 10; ++i)
     for (int j=0; j < 16; ++j)
       room->traversal_cost[i][j] = -1;
 
@@ -423,6 +438,7 @@ Room* readRoom(Strings *input, int *line_no) {
     ++*line_no;
   }
 
+  // fill in traversal_cost[0], the cost to traverse the mundane room
   computeTraversalCosts(room);
 
   return room;
@@ -488,6 +504,8 @@ void parseInput(Room *rooms[127], Strings *input, char room_list[128]) {
 }
 
 
+/* Check that every mundane room has doors only in the middle cell
+   of each wall. */
 void verifyMiddleDoors(Room *r) {
 
   int middle = r->size / 2;
@@ -676,36 +694,6 @@ void roomTraversalMinimalCost(Room *room, int level, int entry_wall,
 
     char subroom_id = room->recursive[node->row][node->col];
     Room *subroom = rooms[(int)subroom_id];
-
-    // if (node->heap_value > 0) {
-      // if we've reached an edge, set the traversal cost
-    if (node->row == 0) {
-      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, NORTH);
-      if (step_cost != -1) {
-        setTraversalCost(room, level, entry_wall, NORTH,
-                         node->heap_value + step_cost);
-      }
-    } else if (node->col == room->size-1) {
-      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, EAST);
-      if (step_cost != -1) {
-        setTraversalCost(room, level, entry_wall, EAST,
-                         node->heap_value + step_cost);
-      }
-    } else if (node->row == room->size-1) {
-      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, SOUTH);
-      if (step_cost != -1) {
-        setTraversalCost(room, level, entry_wall, SOUTH,
-                         node->heap_value + step_cost);
-      }
-    } else if (node->col == 0) {
-      int64_t step_cost = getTraversalCost(subroom, level-1, node->dir, WEST);
-      if (step_cost != -1) {
-        setTraversalCost(room, level, entry_wall, WEST,
-                         node->heap_value + step_cost);
-      }
-    }
-      // }
-
     CellNode *next;
 
     // see where we can reach from here
@@ -744,13 +732,11 @@ void roomTraversalMinimalCost(Room *room, int level, int entry_wall,
 
 
 void computeRecursiveTraversalCost(char room_list[], Room *rooms[], int level) {
-  
   for (const char *id = room_list; *id; ++id) {
     Room *room = rooms[(int)*id];
     for (int entry_wall = 0; entry_wall < 4; ++entry_wall) {
       roomTraversalMinimalCost(room, level, entry_wall, rooms);
     }
-
   }
 }
 
@@ -800,16 +786,24 @@ int main(int argc, char **argv) {
   */
 
   Room *room_T = rooms[(int)'T'];
+  /*
   printf("level 0, room T traversal cost: %" PRIi64 "\n",
          getTraversalCost(room_T, 0, 3, 1));
+  */
 
   for (int level=1; level < 10; ++level) {
     computeRecursiveTraversalCost(room_list, rooms, level);
+    /*
     printf("level %d, room T traversal cost: %" PRIi64 "\n",
            level, getTraversalCost(room_T, level, 3, 1));
-
-    // soln: 999931864271214  (but my code is 1 too high??)
+    */
   }
+
+  // my solution value is too high by 1 because I include the cost
+  // of stepping out of the maze rather than just reaching the east wall.
+  int64_t soln = getTraversalCost(room_T, 9, 3, 1) - 1;
+  
+  printf("%" PRIi64 "\n", soln);
 
   for (const char *r = room_list; *r; ++r)
     Room_destroy(rooms[(int) *r]);

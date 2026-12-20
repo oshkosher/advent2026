@@ -17,8 +17,8 @@ typedef struct {
 } State;
 
 
-// m4 -DNAME=StateHeap -DTYPE="State" < heap.c.m4 > state_heap_templategen.c
-#include "state_heap_templategen.c"
+// m4 -DNAME=StateHeap -DTYPE="State" < heap.c.m4 > day10_state_heap_templategen.c
+#include "day10_state_heap_templategen.c"
 
 
 int readGrid(Strings *input, int *line_no,

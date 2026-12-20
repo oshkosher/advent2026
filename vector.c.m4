@@ -3,7 +3,6 @@
 `#'include <assert.h>
 `#'include <stdlib.h>
 `#'include <string.h>
-// `#'include "macro_lib.h"
 
 
 void NAME()_init(NAME() *v, int initial_capacity) {

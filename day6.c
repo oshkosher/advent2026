@@ -79,7 +79,7 @@ void parseLine(Line *line, const char *str) {
    listed on one line */
 void findMaxId(Strings *input) {
   int max_id = 0, value, consumed, max_neighbors = 0;
-  char *pos;
+  // char *pos;
   int n = Strings_size(input);
   for (int i=0; i < n; ++i) {
     char *line = Strings_get(input, i);
@@ -117,7 +117,6 @@ void readNodes(Strings *input, Node nodes[2027]) {
   for (int i=0; i < n; ++i) {
     parseLine(&line, Strings_get(input, i));
     for (int ni=0; ni < line.nb_count; ++ni) { // neighbor index
-      int nb = line.nb[ni];
       addNeighbor(nodes, line.id, line.nb[ni]);
       addNeighbor(nodes, line.nb[ni], line.id);
     }
